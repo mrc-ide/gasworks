@@ -107,10 +107,22 @@ model_data_names <- function() {
     paste0("daily_pharyngitis_rate_", groups))
 }
 
+## Names of the columns for scarlet fever consultations as counts, in the
+## order they appear in the prepared data: each count (prefixed with "obs_")
+## is followed by its exposure
+model_count_data_names <- function() {
+  suffix <- c("", paste0("_", ukhsa_age_group_names()))
+  c(rbind(paste0("obs_scarlet_fever_consultations", suffix),
+          paste0("gp_exposure", suffix)))
+}
+
 ## Convert weekly data into the form required by the model's comparison
 ## function: a time in days and one column for every data stream, with any
 ## that are not being fitted set to missing so that they are skipped.
-prepare_data <- function(data, states) {
+##
+## count_suffix identifies the streams of scarlet fever consultation counts
+## that the model is fitted to ("" for all ages, "_<group>" by age)
+prepare_data <- function(data, states, count_suffix) {
   msg <- setdiff(c("model_week", states), names(data))
   if (length(msg) > 0) {
     stop("missing or misnamed data: ", paste(msg, collapse = ", "))
@@ -119,6 +131,19 @@ prepare_data <- function(data, states) {
   for (nm in model_data_names()) {
     ret[[paste0("obs_", nm)]] <-
       if (nm %in% states) as.numeric(data[[nm]]) else NA_real_
+  }
+  ## Optional: scarlet fever consultations as counts, with their exposure.
+  ## These are used wherever they are present in the data
+  for (suffix in c("", paste0("_", ukhsa_age_group_names()))) {
+    count <- paste0("scarlet_fever_consultations", suffix)
+    exposure <- paste0("gp_exposure", suffix)
+    ok <- suffix %in% count_suffix &&
+      all(c(count, exposure) %in% names(data))
+    n <- if (ok) as.numeric(data[[count]]) else rep(NA_real_, nrow(data))
+    e <- if (ok) as.numeric(data[[exposure]]) else rep(NA_real_, nrow(data))
+    n[is.na(e)] <- NA_real_
+    ret[[paste0("obs_", count)]] <- n
+    ret[[exposure]] <- e
   }
   dust2::dust_filter_data(ret, time = "time")
 }
@@ -290,4 +315,30 @@ mean_age_spline <- function(age_start, age_end, pars, spline) {
     mean(spline(age, pars))
   }
   mapply(f, age_start, age_end)
+}
+
+## Log likelihood of scarlet fever consultation counts, for those streams
+## (all ages, or by age group) that are present in the observed data along
+## with their exposure; `suffix` identifies the streams.
+ll_consultations <- function(state, observed, pars, suffix) {
+  ll <- 0
+  for (s in suffix) {
+    count <- observed[[paste0("scarlet_fever_consultations", s)]]
+    exposure <- observed[[paste0("gp_exposure", s)]]
+    if (!is.null(count) && !is.null(exposure) && !is.na(exposure)) {
+      rate <- state[paste0("daily_scarlet_fever_rate", s), ]
+      rate <- rate + (pars$gp_sf_background %||% 0)
+      ll <- ll + ll_nbinom(count, rate * exposure, pars$k_gp_sf,
+                           pars$exp_noise)
+    }
+  }
+  ll
+}
+
+## Log likelihood of an observed rate of all-cause pharyngitis, given the
+## modelled rate of GAS pharyngitis and the etiologic fraction (the proportion
+## of pharyngitis that is GAS): the observation is normally distributed around
+## modelled / fraction with standard deviation k_gp / fraction
+ll_pharyngitis <- function(data, model, fraction, k_gp) {
+  ll_norm(data, model / fraction, k_gp / fraction)
 }

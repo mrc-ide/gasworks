@@ -57,8 +57,9 @@ hydrogen_compare <- function(state, observed, pars) {
     stop("missing or misnamed data")
   }
 
-  ll_pharyngitis <- ll_norm(observed$daily_pharyngitis_rate * pars$phi_S,
-                            state["daily_gas_pharyngitis_rate", ], pars$k_gp)
+  ll_pharyngitis <- ll_pharyngitis(observed$daily_pharyngitis_rate,
+                                   state["daily_gas_pharyngitis_rate", ],
+                                   pars$phi_S, pars$k_gp)
 
   ll_sf_cases <- ll_nbinom(observed$scarlet_fever_cases,
                            state["scarlet_fever_cases", ],
@@ -70,7 +71,8 @@ hydrogen_compare <- function(state, observed, pars) {
   ll_igas <- ll_nbinom(observed$igas_inc, state["igas_inc", ],
                        pars$k_hpr, pars$exp_noise)
 
-  ll_pharyngitis + ll_sf_cases + ll_sf_rate + ll_igas
+  ll_pharyngitis + ll_sf_cases + ll_sf_rate + ll_igas +
+    ll_consultations(state, observed, pars, "")
 }
 
 ##' @title Prepare particle filter data for the hydrogen model
@@ -83,7 +85,7 @@ hydrogen_compare <- function(state, observed, pars) {
 ##' set to `NA`.
 ##' @export
 hydrogen_prepare_data <- function(data) {
-  prepare_data(data, hydrogen_fitted_states())
+  prepare_data(data, hydrogen_fitted_states(), "")
 }
 
 ##' @title Create particle filter for hydrogen model

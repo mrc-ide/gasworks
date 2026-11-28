@@ -86,7 +86,8 @@ test_that("hydrogen_prepare_data", {
   x <- hydrogen_prepare_data(data)
   expect_s3_class(x, "dust_filter_data")
   expect_equal(x$time, data$model_week * 7)
-  expect_equal(names(x), c("time", paste0("obs_", model_data_names())))
+  expect_equal(names(x), c("time", paste0("obs_", model_data_names()),
+                 model_count_data_names()))
   for (nm in hydrogen_fitted_states()) {
     expect_equal(x[[paste0("obs_", nm)]], data[[nm]])
   }
@@ -199,4 +200,41 @@ test_that("transforms do not depend on the calling environment", {
   expected <- transform(gas_pars)
   rm(dem_pars)
   expect_identical(transform(gas_pars), expected)
+})
+
+test_that("hydrogen can be compared with scarlet fever consultation counts", {
+  pars <- example_parameters(1)
+  pars$k_gp_sf <- 0.2
+  sys <- system_at_week(pars)
+  state <- system_state(sys)[c("daily_gas_pharyngitis_rate",
+                               "daily_scarlet_fever_rate",
+                               "scarlet_fever_cases", "igas_inc"), ]
+  observed <- list(igas_inc = 100, scarlet_fever_cases = 700,
+                   daily_pharyngitis_rate = 1400,
+                   daily_scarlet_fever_rate = NA)
+  ll0 <- hydrogen_compare(state, observed, pars)
+  observed$scarlet_fever_consultations <- 30
+  observed$gp_exposure <- 5 * 320
+  ll <- hydrogen_compare(state, observed, pars)
+  expect_true(all(ll < ll0))
+  expect_equal(compare_compiled(sys, observed, hydrogen_prepare_data), ll,
+               tolerance = 1e-5)
+
+  ## a background rate of consultations raises the expected count
+  pars_bg <- pars
+  pars_bg$gp_sf_background <- 0.01
+  sys_bg <- system_at_week(pars_bg)
+  ll_bg <- hydrogen_compare(state, observed, pars_bg)
+  expect_false(isTRUE(all.equal(ll_bg, ll)))
+  expect_equal(compare_compiled(sys_bg, observed, hydrogen_prepare_data),
+               ll_bg, tolerance = 1e-5)
+
+  ## counts are ignored where there is no count, or no exposure
+  for (nm in c("scarlet_fever_consultations", "gp_exposure")) {
+    expect_equal(
+      compare_compiled(sys, replace(observed, nm, NA), hydrogen_prepare_data),
+      ll0, tolerance = 1e-5)
+    expect_equal(hydrogen_compare(state, replace(observed, nm, NA), pars),
+                 ll0, tolerance = 1e-5)
+  }
 })

@@ -136,6 +136,8 @@ model_parameters <- function(gas_pars, initial_pars = NULL,
   ## observation parameters; defaults are used only where not supplied
   pars$k_gp <- pars$k_gp %||% 1
   pars$k_hpr <- pars$k_hpr %||% 1
+  pars$k_gp_sf <- pars$k_gp_sf %||% 1
+  pars$gp_sf_background <- pars$gp_sf_background %||% 0
 
   initial_pars <- initial_pars %||% initial_parameters(pars)
   pars <- c(pars, initial_pars)

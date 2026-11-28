@@ -34,4 +34,6 @@ test_that("model_parameters keeps supplied observation parameters", {
   pars <- model_parameters(gas_pars)
   expect_equal(pars$k_gp, 1)
   expect_equal(pars$k_hpr, 1)
+  expect_equal(pars$k_gp_sf, 1)
+  expect_equal(pars$gp_sf_background, 0)
 })

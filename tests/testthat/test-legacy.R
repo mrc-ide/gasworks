@@ -19,6 +19,16 @@ test_that("compiled comparison matches gasworks 0.3.6", {
     ref <- reference[[nm]]
     sys <- system_at_week(ref$pars, 4, n_particles = 1, deterministic = TRUE)
     ll <- compare_compiled(sys, ref$observed, prepare[[nm]])
+    ## Since 0.3.6 the density of the pharyngitis rates has gained a factor
+    ## of the etiologic fraction for every observation (see the model code);
+    ## remove it to compare with the legacy value
+    state <- system_state(sys)
+    data <- prepare[[nm]](data.frame(model_week = 1, ref$observed))
+    nms <- grep("^obs_daily_pharyngitis_rate", names(data), value = TRUE)
+    nms <- nms[!is.na(unlist(data[nms]))]
+    fraction <- state[sub("obs_daily_pharyngitis_rate", "etiologic_fraction",
+                          nms), 1]
+    ll <- ll - sum(log(fraction))
     ## The legacy value includes exponential noise with mean 1e-6
     expect_equal(ll, ref$ll, tolerance = 1e-6)
   }

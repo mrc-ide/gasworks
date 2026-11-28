@@ -1,3 +1,8 @@
+# gasworks 0.4.1
+
+* GP scarlet fever consultations can be fitted as weekly counts, given the exposure (covered person-days) they come from, with a negative binomial distribution: data `scarlet_fever_consultations[_<group>]` and `gp_exposure[_<group>]`, overdispersion `k_gp_sf`, and an optional background rate `gp_sf_background`. Counts are used wherever they are supplied; the comparison of rates is unchanged.
+* The likelihood of the GP pharyngitis rates is now a density of the observed rate: observed ~ Normal(modelled GAS rate / etiologic fraction, `k_gp` / etiologic fraction). This multiplies the previous likelihood by the etiologic fraction for each observation; without that factor the likelihood was unbounded as the fraction, the modelled rate and `k_gp` approached zero.
+
 # gasworks 0.4.0
 
 * Port the model to `odin2` and `dust2`, and the fitting functions to `monty`, replacing `odin.dust`, `dust` and `mcstate`. In deterministic mode the model reproduces the trajectories and likelihood of version 0.3.6.

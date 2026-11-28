@@ -476,14 +476,82 @@ obs_daily_scarlet_fever_rate_65_74 ~
 obs_daily_scarlet_fever_rate_75 ~
   Normal(daily_scarlet_fever_rate_75, k_gp)
 
-## GP consultation rates for pharyngitis (all causes). The observed rate is
-## scaled by the etiologic fraction and compared with the modelled rate of GAS
-## pharyngitis, i.e. obs * etiologic_fraction ~ Normal(modelled, k_gp); this is
-## written in terms of the observation as odin requires data on the left.
+## GP consultations for scarlet fever, as weekly counts. This is an alternative
+## to the comparison of rates above, for use where the population covered by
+## the surveillance system is known: gp_exposure is the number of person-days
+## (in units of 100,000) that the observed count was drawn from, so that the
+## expected count is the modelled daily rate multiplied by the exposure.
+## Counts suit streams with few consultations (and many zeros) better than
+## a normal distribution on the rate.
+k_gp_sf <- parameter(1) # overdispersion of GP scarlet fever consultations
+## Rate (per 100,000 per day) of consultations coded as scarlet fever that do
+## not arise from the modelled infections (e.g. miscoding), so that the odd
+## consultation in a group with no modelled cases that week is not impossible
+gp_sf_background <- parameter(0)
+obs_scarlet_fever_consultations <- data()
+gp_exposure <- data()
+noise_scarlet_fever_consultations <- Exponential(rate = exp_noise)
+obs_scarlet_fever_consultations ~ NegativeBinomial(
+  size = 1 / k_gp_sf,
+  mu = (daily_scarlet_fever_rate + gp_sf_background) * gp_exposure +
+    noise_scarlet_fever_consultations)
+obs_scarlet_fever_consultations_04 <- data()
+gp_exposure_04 <- data()
+noise_scarlet_fever_consultations_04 <- Exponential(rate = exp_noise)
+obs_scarlet_fever_consultations_04 ~ NegativeBinomial(
+  size = 1 / k_gp_sf,
+  mu = (daily_scarlet_fever_rate_04 + gp_sf_background) * gp_exposure_04 +
+    noise_scarlet_fever_consultations_04)
+obs_scarlet_fever_consultations_05_14 <- data()
+gp_exposure_05_14 <- data()
+noise_scarlet_fever_consultations_05_14 <- Exponential(rate = exp_noise)
+obs_scarlet_fever_consultations_05_14 ~ NegativeBinomial(
+  size = 1 / k_gp_sf,
+  mu = (daily_scarlet_fever_rate_05_14 + gp_sf_background) * gp_exposure_05_14 +
+    noise_scarlet_fever_consultations_05_14)
+obs_scarlet_fever_consultations_15_44 <- data()
+gp_exposure_15_44 <- data()
+noise_scarlet_fever_consultations_15_44 <- Exponential(rate = exp_noise)
+obs_scarlet_fever_consultations_15_44 ~ NegativeBinomial(
+  size = 1 / k_gp_sf,
+  mu = (daily_scarlet_fever_rate_15_44 + gp_sf_background) * gp_exposure_15_44 +
+    noise_scarlet_fever_consultations_15_44)
+obs_scarlet_fever_consultations_45_64 <- data()
+gp_exposure_45_64 <- data()
+noise_scarlet_fever_consultations_45_64 <- Exponential(rate = exp_noise)
+obs_scarlet_fever_consultations_45_64 ~ NegativeBinomial(
+  size = 1 / k_gp_sf,
+  mu = (daily_scarlet_fever_rate_45_64 + gp_sf_background) * gp_exposure_45_64 +
+    noise_scarlet_fever_consultations_45_64)
+obs_scarlet_fever_consultations_65_74 <- data()
+gp_exposure_65_74 <- data()
+noise_scarlet_fever_consultations_65_74 <- Exponential(rate = exp_noise)
+obs_scarlet_fever_consultations_65_74 ~ NegativeBinomial(
+  size = 1 / k_gp_sf,
+  mu = (daily_scarlet_fever_rate_65_74 + gp_sf_background) * gp_exposure_65_74 +
+    noise_scarlet_fever_consultations_65_74)
+obs_scarlet_fever_consultations_75 <- data()
+gp_exposure_75 <- data()
+noise_scarlet_fever_consultations_75 <- Exponential(rate = exp_noise)
+obs_scarlet_fever_consultations_75 ~ NegativeBinomial(
+  size = 1 / k_gp_sf,
+  mu = (daily_scarlet_fever_rate_75 + gp_sf_background) * gp_exposure_75 +
+    noise_scarlet_fever_consultations_75)
+
+## GP consultation rates for pharyngitis (all causes). The modelled rate of
+## GAS pharyngitis is a fraction (the etiologic fraction) of all pharyngitis,
+## so the modelled rate of all pharyngitis is the GAS rate divided by that
+## fraction. The standard deviation is scaled in the same way, so that k_gp is
+## the standard deviation on the scale of GAS pharyngitis: this is the
+## density of obs * etiologic_fraction ~ Normal(modelled GAS rate, k_gp)
+## expressed as a density of the observation, which differs from it by a
+## factor of the etiologic fraction. Without that factor the likelihood
+## increases without limit as the fraction, the modelled rate and k_gp all
+## approach zero.
 obs_daily_pharyngitis_rate <- data()
 obs_daily_pharyngitis_rate ~ Normal(
-  obs_daily_pharyngitis_rate + daily_gas_pharyngitis_rate -
-    obs_daily_pharyngitis_rate * etiologic_fraction, k_gp)
+  daily_gas_pharyngitis_rate / etiologic_fraction,
+  k_gp / etiologic_fraction)
 obs_daily_pharyngitis_rate_04 <- data()
 obs_daily_pharyngitis_rate_05_14 <- data()
 obs_daily_pharyngitis_rate_15_44 <- data()
@@ -491,20 +559,20 @@ obs_daily_pharyngitis_rate_45_64 <- data()
 obs_daily_pharyngitis_rate_65_74 <- data()
 obs_daily_pharyngitis_rate_75 <- data()
 obs_daily_pharyngitis_rate_04 ~ Normal(
-  obs_daily_pharyngitis_rate_04 + daily_gas_pharyngitis_rate_04 -
-    obs_daily_pharyngitis_rate_04 * etiologic_fraction_04, k_gp)
+  daily_gas_pharyngitis_rate_04 / etiologic_fraction_04,
+  k_gp / etiologic_fraction_04)
 obs_daily_pharyngitis_rate_05_14 ~ Normal(
-  obs_daily_pharyngitis_rate_05_14 + daily_gas_pharyngitis_rate_05_14 -
-    obs_daily_pharyngitis_rate_05_14 * etiologic_fraction_05_14, k_gp)
+  daily_gas_pharyngitis_rate_05_14 / etiologic_fraction_05_14,
+  k_gp / etiologic_fraction_05_14)
 obs_daily_pharyngitis_rate_15_44 ~ Normal(
-  obs_daily_pharyngitis_rate_15_44 + daily_gas_pharyngitis_rate_15_44 -
-    obs_daily_pharyngitis_rate_15_44 * etiologic_fraction_15_44, k_gp)
+  daily_gas_pharyngitis_rate_15_44 / etiologic_fraction_15_44,
+  k_gp / etiologic_fraction_15_44)
 obs_daily_pharyngitis_rate_45_64 ~ Normal(
-  obs_daily_pharyngitis_rate_45_64 + daily_gas_pharyngitis_rate_45_64 -
-    obs_daily_pharyngitis_rate_45_64 * etiologic_fraction_45_64, k_gp)
+  daily_gas_pharyngitis_rate_45_64 / etiologic_fraction_45_64,
+  k_gp / etiologic_fraction_45_64)
 obs_daily_pharyngitis_rate_65_74 ~ Normal(
-  obs_daily_pharyngitis_rate_65_74 + daily_gas_pharyngitis_rate_65_74 -
-    obs_daily_pharyngitis_rate_65_74 * etiologic_fraction_65_74, k_gp)
+  daily_gas_pharyngitis_rate_65_74 / etiologic_fraction_65_74,
+  k_gp / etiologic_fraction_65_74)
 obs_daily_pharyngitis_rate_75 ~ Normal(
-  obs_daily_pharyngitis_rate_75 + daily_gas_pharyngitis_rate_75 -
-    obs_daily_pharyngitis_rate_75 * etiologic_fraction_75, k_gp)
+  daily_gas_pharyngitis_rate_75 / etiologic_fraction_75,
+  k_gp / etiologic_fraction_75)

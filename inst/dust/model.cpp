@@ -42,6 +42,8 @@
 // [[dust2::parameter(exp_noise, type = "real_type", rank = 0, required = FALSE, constant = FALSE)]]
 // [[dust2::parameter(k_gp, type = "real_type", rank = 0, required = TRUE, constant = FALSE)]]
 // [[dust2::parameter(k_hpr, type = "real_type", rank = 0, required = TRUE, constant = FALSE)]]
+// [[dust2::parameter(k_gp_sf, type = "real_type", rank = 0, required = FALSE, constant = FALSE)]]
+// [[dust2::parameter(gp_sf_background, type = "real_type", rank = 0, required = FALSE, constant = FALSE)]]
 class model {
 public:
   model() = delete;
@@ -172,6 +174,8 @@ public:
     real_type exp_noise;
     real_type k_gp;
     real_type k_hpr;
+    real_type k_gp_sf;
+    real_type gp_sf_background;
     std::vector<real_type> alpha;
     std::vector<real_type> q_F;
     std::vector<real_type> r_A;
@@ -260,6 +264,20 @@ public:
     real_type obs_daily_scarlet_fever_rate_45_64;
     real_type obs_daily_scarlet_fever_rate_65_74;
     real_type obs_daily_scarlet_fever_rate_75;
+    real_type obs_scarlet_fever_consultations;
+    real_type gp_exposure;
+    real_type obs_scarlet_fever_consultations_04;
+    real_type gp_exposure_04;
+    real_type obs_scarlet_fever_consultations_05_14;
+    real_type gp_exposure_05_14;
+    real_type obs_scarlet_fever_consultations_15_44;
+    real_type gp_exposure_15_44;
+    real_type obs_scarlet_fever_consultations_45_64;
+    real_type gp_exposure_45_64;
+    real_type obs_scarlet_fever_consultations_65_74;
+    real_type gp_exposure_65_74;
+    real_type obs_scarlet_fever_consultations_75;
+    real_type gp_exposure_75;
     real_type obs_daily_pharyngitis_rate;
     real_type obs_daily_pharyngitis_rate_04;
     real_type obs_daily_pharyngitis_rate_05_14;
@@ -302,6 +320,8 @@ public:
     const real_type exp_noise = dust2::r::read_real(parameters, "exp_noise", 1e+06);
     const real_type k_gp = dust2::r::read_real(parameters, "k_gp");
     const real_type k_hpr = dust2::r::read_real(parameters, "k_hpr");
+    const real_type k_gp_sf = dust2::r::read_real(parameters, "k_gp_sf", 1);
+    const real_type gp_sf_background = dust2::r::read_real(parameters, "gp_sf_background", 0);
     std::vector<real_type> alpha(dim.alpha.size);
     dust2::r::read_real_array(parameters, dim.alpha, alpha.data(), "alpha", true);
     std::vector<real_type> q_F(dim.q_F.size);
@@ -486,7 +506,7 @@ public:
       {"scarlet_fever_inc_by_group", std::vector<size_t>(dim.scarlet_fever_inc_by_group.dim.begin(), dim.scarlet_fever_inc_by_group.dim.end())}
     };
     odin.packing.state.copy_offset(odin.offset.state.begin());
-    return shared_state{odin, dim, n_group, beta, sigma, t0, t_s, p_S, p_R, p_I, p_F, p_T, delta_A, delta_E, delta_S, delta_P, delta_F, delta_R, k_A, k_E, k_S, k_P, k_F, k_R, theta_A, r_age, exp_noise, k_gp, k_hpr, alpha, q_F, r_A, r_E, r_S, r_P, r_F, r_R, U0, A0, E0, S0, P0, F0, R0, m, omega, phi_S};
+    return shared_state{odin, dim, n_group, beta, sigma, t0, t_s, p_S, p_R, p_I, p_F, p_T, delta_A, delta_E, delta_S, delta_P, delta_F, delta_R, k_A, k_E, k_S, k_P, k_F, k_R, theta_A, r_age, exp_noise, k_gp, k_hpr, k_gp_sf, gp_sf_background, alpha, q_F, r_A, r_E, r_S, r_P, r_F, r_R, U0, A0, E0, S0, P0, F0, R0, m, omega, phi_S};
   }
   static internal_state build_internal(const shared_state& shared) {
     std::vector<real_type> w(shared.dim.w.size);
@@ -558,6 +578,20 @@ public:
     auto obs_daily_scarlet_fever_rate_45_64 = dust2::r::read_real(data, "obs_daily_scarlet_fever_rate_45_64", NA_REAL);
     auto obs_daily_scarlet_fever_rate_65_74 = dust2::r::read_real(data, "obs_daily_scarlet_fever_rate_65_74", NA_REAL);
     auto obs_daily_scarlet_fever_rate_75 = dust2::r::read_real(data, "obs_daily_scarlet_fever_rate_75", NA_REAL);
+    auto obs_scarlet_fever_consultations = dust2::r::read_real(data, "obs_scarlet_fever_consultations", NA_REAL);
+    auto gp_exposure = dust2::r::read_real(data, "gp_exposure", NA_REAL);
+    auto obs_scarlet_fever_consultations_04 = dust2::r::read_real(data, "obs_scarlet_fever_consultations_04", NA_REAL);
+    auto gp_exposure_04 = dust2::r::read_real(data, "gp_exposure_04", NA_REAL);
+    auto obs_scarlet_fever_consultations_05_14 = dust2::r::read_real(data, "obs_scarlet_fever_consultations_05_14", NA_REAL);
+    auto gp_exposure_05_14 = dust2::r::read_real(data, "gp_exposure_05_14", NA_REAL);
+    auto obs_scarlet_fever_consultations_15_44 = dust2::r::read_real(data, "obs_scarlet_fever_consultations_15_44", NA_REAL);
+    auto gp_exposure_15_44 = dust2::r::read_real(data, "gp_exposure_15_44", NA_REAL);
+    auto obs_scarlet_fever_consultations_45_64 = dust2::r::read_real(data, "obs_scarlet_fever_consultations_45_64", NA_REAL);
+    auto gp_exposure_45_64 = dust2::r::read_real(data, "gp_exposure_45_64", NA_REAL);
+    auto obs_scarlet_fever_consultations_65_74 = dust2::r::read_real(data, "obs_scarlet_fever_consultations_65_74", NA_REAL);
+    auto gp_exposure_65_74 = dust2::r::read_real(data, "gp_exposure_65_74", NA_REAL);
+    auto obs_scarlet_fever_consultations_75 = dust2::r::read_real(data, "obs_scarlet_fever_consultations_75", NA_REAL);
+    auto gp_exposure_75 = dust2::r::read_real(data, "gp_exposure_75", NA_REAL);
     auto obs_daily_pharyngitis_rate = dust2::r::read_real(data, "obs_daily_pharyngitis_rate", NA_REAL);
     auto obs_daily_pharyngitis_rate_04 = dust2::r::read_real(data, "obs_daily_pharyngitis_rate_04", NA_REAL);
     auto obs_daily_pharyngitis_rate_05_14 = dust2::r::read_real(data, "obs_daily_pharyngitis_rate_05_14", NA_REAL);
@@ -565,7 +599,7 @@ public:
     auto obs_daily_pharyngitis_rate_45_64 = dust2::r::read_real(data, "obs_daily_pharyngitis_rate_45_64", NA_REAL);
     auto obs_daily_pharyngitis_rate_65_74 = dust2::r::read_real(data, "obs_daily_pharyngitis_rate_65_74", NA_REAL);
     auto obs_daily_pharyngitis_rate_75 = dust2::r::read_real(data, "obs_daily_pharyngitis_rate_75", NA_REAL);
-    return data_type{obs_scarlet_fever_cases, obs_igas_inc, obs_daily_scarlet_fever_rate, obs_daily_scarlet_fever_rate_04, obs_daily_scarlet_fever_rate_05_14, obs_daily_scarlet_fever_rate_15_44, obs_daily_scarlet_fever_rate_45_64, obs_daily_scarlet_fever_rate_65_74, obs_daily_scarlet_fever_rate_75, obs_daily_pharyngitis_rate, obs_daily_pharyngitis_rate_04, obs_daily_pharyngitis_rate_05_14, obs_daily_pharyngitis_rate_15_44, obs_daily_pharyngitis_rate_45_64, obs_daily_pharyngitis_rate_65_74, obs_daily_pharyngitis_rate_75};
+    return data_type{obs_scarlet_fever_cases, obs_igas_inc, obs_daily_scarlet_fever_rate, obs_daily_scarlet_fever_rate_04, obs_daily_scarlet_fever_rate_05_14, obs_daily_scarlet_fever_rate_15_44, obs_daily_scarlet_fever_rate_45_64, obs_daily_scarlet_fever_rate_65_74, obs_daily_scarlet_fever_rate_75, obs_scarlet_fever_consultations, gp_exposure, obs_scarlet_fever_consultations_04, gp_exposure_04, obs_scarlet_fever_consultations_05_14, gp_exposure_05_14, obs_scarlet_fever_consultations_15_44, gp_exposure_15_44, obs_scarlet_fever_consultations_45_64, gp_exposure_45_64, obs_scarlet_fever_consultations_65_74, gp_exposure_65_74, obs_scarlet_fever_consultations_75, gp_exposure_75, obs_daily_pharyngitis_rate, obs_daily_pharyngitis_rate_04, obs_daily_pharyngitis_rate_05_14, obs_daily_pharyngitis_rate_15_44, obs_daily_pharyngitis_rate_45_64, obs_daily_pharyngitis_rate_65_74, obs_daily_pharyngitis_rate_75};
   }
   static void update_shared(cpp11::list parameters, shared_state& shared) {
     shared.beta = dust2::r::read_real(parameters, "beta", shared.beta);
@@ -588,6 +622,8 @@ public:
     shared.exp_noise = dust2::r::read_real(parameters, "exp_noise", shared.exp_noise);
     shared.k_gp = dust2::r::read_real(parameters, "k_gp", shared.k_gp);
     shared.k_hpr = dust2::r::read_real(parameters, "k_hpr", shared.k_hpr);
+    shared.k_gp_sf = dust2::r::read_real(parameters, "k_gp_sf", shared.k_gp_sf);
+    shared.gp_sf_background = dust2::r::read_real(parameters, "gp_sf_background", shared.gp_sf_background);
     dust2::r::read_real_array(parameters, shared.dim.alpha, shared.alpha.data(), "alpha", false);
     dust2::r::read_real_array(parameters, shared.dim.q_F, shared.q_F.data(), "q_F", false);
     for (size_t i = 1; i <= shared.dim.r_A.size; ++i) {
@@ -1071,6 +1107,13 @@ public:
     real_type odin_ll = 0;
     const real_type noise_scarlet_fever_cases = monty::random::exponential_rate<real_type>(rng_state, shared.exp_noise);
     const real_type noise_igas_inc = monty::random::exponential_rate<real_type>(rng_state, shared.exp_noise);
+    const real_type noise_scarlet_fever_consultations = monty::random::exponential_rate<real_type>(rng_state, shared.exp_noise);
+    const real_type noise_scarlet_fever_consultations_04 = monty::random::exponential_rate<real_type>(rng_state, shared.exp_noise);
+    const real_type noise_scarlet_fever_consultations_05_14 = monty::random::exponential_rate<real_type>(rng_state, shared.exp_noise);
+    const real_type noise_scarlet_fever_consultations_15_44 = monty::random::exponential_rate<real_type>(rng_state, shared.exp_noise);
+    const real_type noise_scarlet_fever_consultations_45_64 = monty::random::exponential_rate<real_type>(rng_state, shared.exp_noise);
+    const real_type noise_scarlet_fever_consultations_65_74 = monty::random::exponential_rate<real_type>(rng_state, shared.exp_noise);
+    const real_type noise_scarlet_fever_consultations_75 = monty::random::exponential_rate<real_type>(rng_state, shared.exp_noise);
     odin_ll += unless_nan(monty::density::negative_binomial_mu(data.obs_scarlet_fever_cases, 1 / shared.k_hpr, scarlet_fever_cases + noise_scarlet_fever_cases, true));
     odin_ll += unless_nan(monty::density::negative_binomial_mu(data.obs_igas_inc, 1 / shared.k_hpr, igas_inc + noise_igas_inc, true));
     odin_ll += unless_nan(monty::density::normal(data.obs_daily_scarlet_fever_rate, daily_scarlet_fever_rate, shared.k_gp, true));
@@ -1080,13 +1123,20 @@ public:
     odin_ll += unless_nan(monty::density::normal(data.obs_daily_scarlet_fever_rate_45_64, daily_scarlet_fever_rate_45_64, shared.k_gp, true));
     odin_ll += unless_nan(monty::density::normal(data.obs_daily_scarlet_fever_rate_65_74, daily_scarlet_fever_rate_65_74, shared.k_gp, true));
     odin_ll += unless_nan(monty::density::normal(data.obs_daily_scarlet_fever_rate_75, daily_scarlet_fever_rate_75, shared.k_gp, true));
-    odin_ll += unless_nan(monty::density::normal(data.obs_daily_pharyngitis_rate, data.obs_daily_pharyngitis_rate + daily_gas_pharyngitis_rate - data.obs_daily_pharyngitis_rate * etiologic_fraction, shared.k_gp, true));
-    odin_ll += unless_nan(monty::density::normal(data.obs_daily_pharyngitis_rate_04, data.obs_daily_pharyngitis_rate_04 + daily_gas_pharyngitis_rate_04 - data.obs_daily_pharyngitis_rate_04 * etiologic_fraction_04, shared.k_gp, true));
-    odin_ll += unless_nan(monty::density::normal(data.obs_daily_pharyngitis_rate_05_14, data.obs_daily_pharyngitis_rate_05_14 + daily_gas_pharyngitis_rate_05_14 - data.obs_daily_pharyngitis_rate_05_14 * etiologic_fraction_05_14, shared.k_gp, true));
-    odin_ll += unless_nan(monty::density::normal(data.obs_daily_pharyngitis_rate_15_44, data.obs_daily_pharyngitis_rate_15_44 + daily_gas_pharyngitis_rate_15_44 - data.obs_daily_pharyngitis_rate_15_44 * etiologic_fraction_15_44, shared.k_gp, true));
-    odin_ll += unless_nan(monty::density::normal(data.obs_daily_pharyngitis_rate_45_64, data.obs_daily_pharyngitis_rate_45_64 + daily_gas_pharyngitis_rate_45_64 - data.obs_daily_pharyngitis_rate_45_64 * etiologic_fraction_45_64, shared.k_gp, true));
-    odin_ll += unless_nan(monty::density::normal(data.obs_daily_pharyngitis_rate_65_74, data.obs_daily_pharyngitis_rate_65_74 + daily_gas_pharyngitis_rate_65_74 - data.obs_daily_pharyngitis_rate_65_74 * etiologic_fraction_65_74, shared.k_gp, true));
-    odin_ll += unless_nan(monty::density::normal(data.obs_daily_pharyngitis_rate_75, data.obs_daily_pharyngitis_rate_75 + daily_gas_pharyngitis_rate_75 - data.obs_daily_pharyngitis_rate_75 * etiologic_fraction_75, shared.k_gp, true));
+    odin_ll += unless_nan(monty::density::negative_binomial_mu(data.obs_scarlet_fever_consultations, 1 / shared.k_gp_sf, (daily_scarlet_fever_rate + shared.gp_sf_background) * data.gp_exposure + noise_scarlet_fever_consultations, true));
+    odin_ll += unless_nan(monty::density::negative_binomial_mu(data.obs_scarlet_fever_consultations_04, 1 / shared.k_gp_sf, (daily_scarlet_fever_rate_04 + shared.gp_sf_background) * data.gp_exposure_04 + noise_scarlet_fever_consultations_04, true));
+    odin_ll += unless_nan(monty::density::negative_binomial_mu(data.obs_scarlet_fever_consultations_05_14, 1 / shared.k_gp_sf, (daily_scarlet_fever_rate_05_14 + shared.gp_sf_background) * data.gp_exposure_05_14 + noise_scarlet_fever_consultations_05_14, true));
+    odin_ll += unless_nan(monty::density::negative_binomial_mu(data.obs_scarlet_fever_consultations_15_44, 1 / shared.k_gp_sf, (daily_scarlet_fever_rate_15_44 + shared.gp_sf_background) * data.gp_exposure_15_44 + noise_scarlet_fever_consultations_15_44, true));
+    odin_ll += unless_nan(monty::density::negative_binomial_mu(data.obs_scarlet_fever_consultations_45_64, 1 / shared.k_gp_sf, (daily_scarlet_fever_rate_45_64 + shared.gp_sf_background) * data.gp_exposure_45_64 + noise_scarlet_fever_consultations_45_64, true));
+    odin_ll += unless_nan(monty::density::negative_binomial_mu(data.obs_scarlet_fever_consultations_65_74, 1 / shared.k_gp_sf, (daily_scarlet_fever_rate_65_74 + shared.gp_sf_background) * data.gp_exposure_65_74 + noise_scarlet_fever_consultations_65_74, true));
+    odin_ll += unless_nan(monty::density::negative_binomial_mu(data.obs_scarlet_fever_consultations_75, 1 / shared.k_gp_sf, (daily_scarlet_fever_rate_75 + shared.gp_sf_background) * data.gp_exposure_75 + noise_scarlet_fever_consultations_75, true));
+    odin_ll += unless_nan(monty::density::normal(data.obs_daily_pharyngitis_rate, daily_gas_pharyngitis_rate / etiologic_fraction, shared.k_gp / etiologic_fraction, true));
+    odin_ll += unless_nan(monty::density::normal(data.obs_daily_pharyngitis_rate_04, daily_gas_pharyngitis_rate_04 / etiologic_fraction_04, shared.k_gp / etiologic_fraction_04, true));
+    odin_ll += unless_nan(monty::density::normal(data.obs_daily_pharyngitis_rate_05_14, daily_gas_pharyngitis_rate_05_14 / etiologic_fraction_05_14, shared.k_gp / etiologic_fraction_05_14, true));
+    odin_ll += unless_nan(monty::density::normal(data.obs_daily_pharyngitis_rate_15_44, daily_gas_pharyngitis_rate_15_44 / etiologic_fraction_15_44, shared.k_gp / etiologic_fraction_15_44, true));
+    odin_ll += unless_nan(monty::density::normal(data.obs_daily_pharyngitis_rate_45_64, daily_gas_pharyngitis_rate_45_64 / etiologic_fraction_45_64, shared.k_gp / etiologic_fraction_45_64, true));
+    odin_ll += unless_nan(monty::density::normal(data.obs_daily_pharyngitis_rate_65_74, daily_gas_pharyngitis_rate_65_74 / etiologic_fraction_65_74, shared.k_gp / etiologic_fraction_65_74, true));
+    odin_ll += unless_nan(monty::density::normal(data.obs_daily_pharyngitis_rate_75, daily_gas_pharyngitis_rate_75 / etiologic_fraction_75, shared.k_gp / etiologic_fraction_75, true));
     return odin_ll;
   }
 };
