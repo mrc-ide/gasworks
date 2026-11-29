@@ -135,26 +135,6 @@ test_that("create_constant_log_likelihood", {
   }
 })
 
-example_helium_data <- function() {
-  data.frame(model_week = 1:6,
-             daily_pharyngitis_rate = 10:15,
-             daily_scarlet_fever_rate = 1:6,
-             scarlet_fever_cases = 100:105,
-             igas_inc = 90:95,
-             daily_pharyngitis_rate_04 = c(0:4, NA),
-             daily_pharyngitis_rate_05_14 = c(1:5, NA),
-             daily_pharyngitis_rate_15_44 = c(2:6, NA),
-             daily_pharyngitis_rate_45_64 = c(3:7, NA),
-             daily_pharyngitis_rate_65_74 = c(4:8, NA),
-             daily_pharyngitis_rate_75 = c(5:9, NA),
-             daily_scarlet_fever_rate_04 = 6:11,
-             daily_scarlet_fever_rate_05_14 = 7:12,
-             daily_scarlet_fever_rate_15_44 = 8:13,
-             daily_scarlet_fever_rate_45_64 = 9:14,
-             daily_scarlet_fever_rate_65_74 = 10:15,
-             daily_scarlet_fever_rate_75 = 11:16)
-}
-
 test_that("helium_prepare_data", {
   data <- example_helium_data()
   x <- helium_prepare_data(data)

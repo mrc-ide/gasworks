@@ -7,11 +7,32 @@
 initial_parameters(pars)
 }
 \arguments{
-\item{pars}{A parameter list containing \code{N0}, \code{prev_A} and \code{prev_R}.}
+\item{pars}{A parameter list containing \code{N0}, \code{prev_A} and \code{prev_R},
+and, if there is more than one exposure class (\code{n_class}), the
+parameters required by \code{\link[=initial_exposure]{initial_exposure()}}. If \code{prev_A_mean} is
+\code{TRUE} (the default with more than one exposure class) then \code{prev_A}
+is the mean prevalence of carriage over the year, and \code{sigma}, \code{t_s}
+and \code{delta_A} are also required; if \code{FALSE} it is the prevalence at
+the start.}
 }
 \value{
-A named list of initial model states
+A named list of initial model states: \code{U0} (a matrix with a row
+for each age group and a column for each exposure class), and \code{A0},
+\code{E0}, \code{S0}, \code{P0}, \code{F0} and \code{R0} (arrays with a third dimension for the
+stages of each compartment)
 }
 \description{
-Initial conditions for the model
+Initial conditions for the model. A proportion \code{prev_A} of
+each age group starts as asymptomatic carriers, and a proportion
+\code{prev_R} of the rest starts with complete immunity; nobody starts with
+symptoms. Every compartment is divided between the exposure classes in
+the proportions given by \code{\link[=initial_exposure]{initial_exposure()}}.
+
+Where there is more than one exposure class, \code{prev_A} is taken to be
+the mean prevalence of carriage over the year, which is what
+\code{\link[=initial_exposure]{initial_exposure()}} requires. The number of carriers at the start is
+then adjusted to the point of the season that the model starts at (day
+\code{t0}), using \code{\link[=seasonal_carriage]{seasonal_carriage()}}, so that the model starts on its
+seasonal cycle. With a single class \code{prev_A} is the prevalence at the
+start. Either can be changed with \code{prev_A_mean}.
 }

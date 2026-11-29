@@ -34,3 +34,62 @@ simulate_unpacked <- function(pars, times, n_particles = 5, seed = 1L) {
   dust2::dust_system_set_state_initial(sys)
   dust2::dust_unpack_state(sys, dust2::dust_system_simulate(sys, times))
 }
+
+## Parameters created before exposure classes were added to the model have
+## no dimension for the exposure class in their initial states. Add one, with
+## a single class that has no effect, which is the model as it was.
+upgrade_legacy_parameters <- function(pars) {
+  n_group <- pars$n_group
+  pars$n_class <- 1
+  pars$rel_susceptibility <- 1
+  pars$rel_symptoms <- 1
+  pars$U0 <- array(pars$U0, c(n_group, 1))
+  for (nm in c("A0", "E0", "S0", "P0", "F0", "R0")) {
+    pars[[nm]] <- array(pars[[nm]], c(n_group, 1, length(pars[[nm]]) / n_group))
+  }
+  pars
+}
+
+## Simulate deterministically, returning a list with one array per model
+## variable; the last dimension of each is time
+simulate_deterministic <- function(pars, times) {
+  sys <- dust2::dust_system_create(model, pars, deterministic = TRUE)
+  dust2::dust_system_set_state_initial(sys)
+  dust2::dust_unpack_state(sys, dust2::dust_system_simulate(sys, times))
+}
+
+## Number of people in each age group and exposure class, in any
+## compartment, from a list of unpacked states; any further dimensions
+## (particles, time) are kept
+people_by_class <- function(y) {
+  compartments <- c("A", "E", "S", "P", "F", "R")
+  total <- y$U
+  for (nm in compartments) {
+    ## sum over the stages of the compartment (the third dimension)
+    d <- dim(y[[nm]])
+    total <- total + apply(y[[nm]], seq_along(d)[-3], sum)
+  }
+  total
+}
+
+## Six weeks of data for the age-structured model: rates by age for the
+## first five, and for all ages only in the last
+example_helium_data <- function() {
+  data.frame(model_week = 1:6,
+             daily_pharyngitis_rate = 10:15,
+             daily_scarlet_fever_rate = 1:6,
+             scarlet_fever_cases = 100:105,
+             igas_inc = 90:95,
+             daily_pharyngitis_rate_04 = c(0:4, NA),
+             daily_pharyngitis_rate_05_14 = c(1:5, NA),
+             daily_pharyngitis_rate_15_44 = c(2:6, NA),
+             daily_pharyngitis_rate_45_64 = c(3:7, NA),
+             daily_pharyngitis_rate_65_74 = c(4:8, NA),
+             daily_pharyngitis_rate_75 = c(5:9, NA),
+             daily_scarlet_fever_rate_04 = 6:11,
+             daily_scarlet_fever_rate_05_14 = 7:12,
+             daily_scarlet_fever_rate_15_44 = 8:13,
+             daily_scarlet_fever_rate_45_64 = 9:14,
+             daily_scarlet_fever_rate_65_74 = 10:15,
+             daily_scarlet_fever_rate_75 = 11:16)
+}

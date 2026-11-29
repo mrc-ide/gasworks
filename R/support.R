@@ -148,11 +148,15 @@ prepare_data <- function(data, states, count_suffix) {
   dust2::dust_filter_data(ret, time = "time")
 }
 
-create_filter <- function(data, n_particles, n_threads, seed, deterministic) {
+create_filter <- function(data, n_particles, n_threads, seed, deterministic,
+                          burnin = 0) {
+  time_start <- -assert_burnin(burnin)
   if (deterministic) {
-    dust2::dust_unfilter_create(model, 0, data, n_threads = n_threads)
+    dust2::dust_unfilter_create(model, time_start, data,
+                                n_threads = n_threads)
   } else {
-    dust2::dust_filter_create(model, 0, data, n_particles = n_particles,
+    dust2::dust_filter_create(model, time_start, data,
+                              n_particles = n_particles,
                               n_threads = n_threads, seed = seed)
   }
 }
@@ -341,4 +345,15 @@ ll_consultations <- function(state, observed, pars, suffix) {
 ## modelled / fraction with standard deviation k_gp / fraction
 ll_pharyngitis <- function(data, model, fraction, k_gp) {
   ll_norm(data, model / fraction, k_gp / fraction)
+}
+
+## The burn-in is a whole number of weeks, given in days, so that the weeks
+## over which incidence is accumulated are not shifted
+assert_burnin <- function(burnin) {
+  assert_nonnegative_integer(burnin, 1)
+  if (burnin %% 7 != 0) {
+    stop("'burnin' must be a whole number of weeks (a multiple of 7 days)",
+         call. = FALSE)
+  }
+  burnin
 }

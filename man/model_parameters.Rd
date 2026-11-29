@@ -2,7 +2,7 @@
 % Please edit documentation in R/parameters.R
 \name{model_parameters}
 \alias{model_parameters}
-\title{Demographic model parameters}
+\title{Model parameters}
 \usage{
 model_parameters(
   gas_pars,
@@ -12,9 +12,11 @@ model_parameters(
 )
 }
 \arguments{
-\item{gas_pars}{A list of named fitted model parameters}
+\item{gas_pars}{A list of named model parameters. Those describing
+immunity (\code{n_class}, \code{eta_U}, \code{eta_S}, \code{delta_R}, \code{p_R} and \code{prev_R})
+are optional.}
 
-\item{initial_pars}{default NULL uses \code{N0}, \code{prev_A} and \code{prev_R} to
+\item{initial_pars}{default NULL uses \code{\link[=initial_parameters]{initial_parameters()}} to
 calculate the starting position}
 
 \item{demographic_pars}{default NULL uses \code{demographic_parameters()})}
@@ -25,5 +27,22 @@ calculate the starting position}
 A list of all model parameters
 }
 \description{
-Demographic model parameters
+Create the list of parameters required by the \link{model} from
+the parameters that describe GAS.
+
+Immunity is described by two mechanisms, either or both of which can
+be used:
+\itemize{
+\item Partial immunity that accumulates with exposure. The population is
+divided into \code{n_class} exposure classes by the number of infections
+that each person has completed. Each completed infection (with or
+without symptoms) multiplies susceptibility to infection by \code{eta_U}
+and the probability that an infection is symptomatic by \code{eta_S}, up
+to \code{n_class - 1} infections. The effect of each class can instead be
+given directly, as vectors \code{rel_susceptibility} and \code{rel_symptoms}.
+The default, one class, has no partial immunity.
+\item A period of complete immunity (lasting \code{delta_R} days on average)
+that follows every symptomatic infection, and a proportion \code{p_R} of
+asymptomatic infections. The default, a duration of zero, has none.
+}
 }
