@@ -4,7 +4,7 @@
 \alias{helium_prepare_data}
 \title{Prepare particle filter data for the helium model}
 \usage{
-helium_prepare_data(data, studies = NULL)
+helium_prepare_data(data, studies = NULL, igas_by_age = NULL)
 }
 \arguments{
 \item{data}{The data set to be used for the particle filter,
@@ -16,6 +16,11 @@ as returned by \code{\link[=helium_studies]{helium_studies()}}. If given, the mo
 these and not to the weekly rates of consultation for pharyngitis; the
 \code{parameters} of the studies must then be included in the model
 parameters (as fixed parameters of \code{\link[=helium_packer]{helium_packer()}}).}
+
+\item{igas_by_age}{Optional counts of invasive disease by age, as
+returned by \code{\link[=helium_igas_by_age]{helium_igas_by_age()}}, whose age distribution the model is
+then fitted to; their \code{parameters} must likewise be included in the
+model parameters.}
 }
 \value{
 A \code{dust_filter_data} \code{\link[=data.frame]{data.frame()}} with a column \code{time} (in

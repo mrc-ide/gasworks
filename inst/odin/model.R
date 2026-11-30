@@ -196,6 +196,24 @@ update(study_share[]) <- if (study_all[i] > 0) study_gas[i] / study_all[i] else 
 
 update(beta_t) <- beta * (1 + sigma * cos(2 * pi * (t0 + time - t_s) / 365.25))
 ## Contact between age groups falls when schools are closed: a proportion
+## Invasive disease by age. Cases are counted for each of a number of
+## observations, each of which covers some age groups (igas_age_group, one
+## where an age group is included) over some days (igas_age_window, one on
+## the days included, from day zero), along with the cases at all ages over
+## the same days. The share of an observation is the first as a proportion
+## of the second, for comparison with the age distribution of reported cases.
+igas_age_t <- if (time < 0) 0 else
+  min(as.integer(time) + 1, igas_age_n_day)
+new_igas_age_part[, ] <- igas_age_group[i, j] * n_I[j]
+new_igas_age_count[] <- igas_age_count[i] + sum(new_igas_age_part[i, ]) *
+  (if (igas_age_t > 0) igas_age_window[i, igas_age_t] else 0)
+new_igas_age_total[] <- igas_age_total[i] + sum(n_I[]) *
+  (if (igas_age_t > 0) igas_age_window[i, igas_age_t] else 0)
+update(igas_age_count[]) <- new_igas_age_count[i]
+update(igas_age_total[]) <- new_igas_age_total[i]
+update(igas_age_share[]) <- if (new_igas_age_total[i] > 0)
+  new_igas_age_count[i] / new_igas_age_total[i] else 0
+
 ## kappa_school of the contacts made at school (m_school, which are part of
 ## m) is lost. school_open is the proportion of schools open on each day
 ## (from day zero; its first value is used before then, and its last value
@@ -222,7 +240,8 @@ r_F[]  <- k_F / delta_F
 ## enters R, and anybody who starts there leaves on the first step
 p_leave_R <- if (delta_R > 0) 1 - exp(-k_R / delta_R * dt) else 1
 # rate of developing iGAS
-r_I[]  <- foi[i] * p_I
+## (the risk of invasive disease on exposure can differ by age group)
+r_I[]  <- foi[i] * p_I * rel_igas[i]
 
 ## Calculate number of births
 n_xU[1] <- round(alpha_t * dt_week)
@@ -342,6 +361,9 @@ initial(cum_person_days[]) <- 0
 initial(study_share[]) <- 0
 initial(beta_t) <- 0
 initial(daily_gas_pharyngitis_rate) <- 0
+initial(igas_age_count[]) <- 0
+initial(igas_age_total[]) <- 0
+initial(igas_age_share[]) <- 0
 initial(daily_scarlet_fever_rate) <- 0
 initial(etiologic_fraction) <- 0
 
@@ -440,6 +462,20 @@ dim(study_gas, study_all, study_share) <- n_study
 ## Object dimensions
 
 dim(m, m_school, m_t) <- c(n_group, n_group)
+## Invasive disease by age (see above); by default the risk is the same at
+## every age, and there is one observation, of no age group, with no data
+rel_igas <- parameter()
+n_igas_age <- parameter(1, type = "integer", constant = TRUE)
+igas_age_n_day <- parameter(1, type = "integer", constant = TRUE)
+igas_age_group <- parameter()
+igas_age_window <- parameter()
+dim(rel_igas) <- n_group
+dim(igas_age_group, new_igas_age_part) <- c(n_igas_age, n_group)
+dim(igas_age_window) <- c(n_igas_age, igas_age_n_day)
+dim(igas_age_count, new_igas_age_count) <- n_igas_age
+dim(igas_age_total, new_igas_age_total) <- n_igas_age
+dim(igas_age_share) <- n_igas_age
+
 dim(lambda) <- c(n_group, n_group)
 dim(foi)   <- n_group
 dim(omega) <- n_group
@@ -648,3 +684,17 @@ dim(obs_study_positive, study_tested, study_prob) <- n_study
 study_prob[] <- min(max(study_share[i], 1e-6), 1 - 1e-6)
 obs_study_positive[] ~ BetaBinomial(
   size = study_tested[i], prob = study_prob[i], rho = rho_share)
+
+## Invasive disease by age: the number of reported cases in the age groups
+## of each observation, of the number reported at all ages over the same
+## period. The proportion varies around the model's share (beta-binomial,
+## with variance rho_igas_age * share * (1 - share)), as for the studies
+## above. Only the age distribution is compared: the number of cases is
+## fitted through the weekly count at all ages.
+rho_igas_age <- parameter(0.01)
+obs_igas_age <- data()
+igas_age_size <- data()
+dim(obs_igas_age, igas_age_size, igas_age_prob) <- n_igas_age
+igas_age_prob[] <- min(max(igas_age_share[i], 1e-6), 1 - 1e-6)
+obs_igas_age[] ~ BetaBinomial(
+  size = igas_age_size[i], prob = igas_age_prob[i], rho = rho_igas_age)

@@ -15,6 +15,10 @@ check_gas_parameters <- function(pars, n_group = 1) {
   pars$m_school <- pars$m_school %||% matrix(0, n_group, n_group)
   pars$school_open <- pars$school_open %||% 1
   pars$kappa_school <- pars$kappa_school %||% 0
+  no_igas <- no_igas_age_parameters(n_group)
+  for (nm in names(no_igas)) {
+    pars[[nm]] <- pars[[nm]] %||% no_igas[[nm]]
+  }
   with(pars, {
     assert_positive_integer(n_class, 1)
     assert_nonnegative(rel_susceptibility, n_class)
@@ -70,6 +74,13 @@ check_gas_parameters <- function(pars, n_group = 1) {
     assert_unit_interval(kappa_school, 1)
     assert_positive_integer(n_study, 1)
     assert_dim(study_weight, c(n_study, n_group))
+    assert_nonnegative(rel_igas, n_group)
+    assert_positive_integer(n_igas_age, 1)
+    assert_positive_integer(igas_age_n_day, 1)
+    assert_dim(igas_age_group, c(n_igas_age, n_group))
+    assert_unit_interval(igas_age_group)
+    assert_dim(igas_age_window, c(n_igas_age, igas_age_n_day))
+    assert_unit_interval(igas_age_window)
     assert_unit_interval(study_weight)
     assert_nonnegative(all_cause_rate, n_group)
     assert_unit_interval(share_window)
@@ -223,6 +234,13 @@ model_parameters <- function(gas_pars, initial_pars = NULL,
 
   initial_pars <- initial_pars %||% initial_parameters(pars)
   pars <- c(pars, initial_pars)
+  ## invasive disease by age; by default the same risk at every age, and
+  ## no observations
+  no_igas <- no_igas_age_parameters(n_group)
+  for (nm in names(no_igas)) {
+    pars[[nm]] <- pars[[nm]] %||% no_igas[[nm]]
+  }
+
   check_gas_parameters(pars, n_group)
   pars
 }

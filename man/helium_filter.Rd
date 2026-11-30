@@ -11,7 +11,8 @@ helium_filter(
   seed = NULL,
   deterministic = FALSE,
   burnin = 0,
-  studies = NULL
+  studies = NULL,
+  igas_by_age = NULL
 )
 }
 \arguments{
@@ -47,6 +48,11 @@ as returned by \code{\link[=helium_studies]{helium_studies()}}. If given, the mo
 these and not to the weekly rates of consultation for pharyngitis; the
 \code{parameters} of the studies must then be included in the model
 parameters (as fixed parameters of \code{\link[=helium_packer]{helium_packer()}}).}
+
+\item{igas_by_age}{Optional counts of invasive disease by age, as
+returned by \code{\link[=helium_igas_by_age]{helium_igas_by_age()}}, whose age distribution the model is
+then fitted to; their \code{parameters} must likewise be included in the
+model parameters.}
 }
 \value{
 a particle filter for the helium model, which can be run with
