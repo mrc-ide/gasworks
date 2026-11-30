@@ -10,7 +10,8 @@ helium_filter(
   n_threads = 1,
   seed = NULL,
   deterministic = FALSE,
-  burnin = 0
+  burnin = 0,
+  studies = NULL
 )
 }
 \arguments{
@@ -40,6 +41,12 @@ the starting carriage is for day zero, so a burn-in should then be a
 whole number of years, to the nearest week.) The population changes
 during the burn-in as it does afterwards, so that it differs slightly
 from \code{N0} at day zero.}
+
+\item{studies}{Optional studies of the share of pharyngitis that is GAS,
+as returned by \code{\link[=helium_studies]{helium_studies()}}. If given, the model is fitted to
+these and not to the weekly rates of consultation for pharyngitis; the
+\code{parameters} of the studies must then be included in the model
+parameters (as fixed parameters of \code{\link[=helium_packer]{helium_packer()}}).}
 }
 \value{
 a particle filter for the helium model, which can be run with

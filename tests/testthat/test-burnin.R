@@ -157,7 +157,7 @@ test_that("filters can be run with a burn-in", {
   for (i in seq_len(nrow(x))) {
     dust2::dust_system_run_to_time(sys, x$time[[i]])
     expected <- expected + dust2::dust_system_compare_data(
-      sys, as.list(x[i, names(x) != "time"]))
+      sys, data_row(x, i))
   }
   expect_equal(ll, expected)
   expect_true(is.finite(ll))

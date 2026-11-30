@@ -171,6 +171,29 @@ update(etiologic_fraction_75) <- (
   if (n_group == 16) weighted_phi_S[16] / N[16] else 0)
 
 ## Force of infection
+## The share of consultations for pharyngitis that are GAS, for comparison
+## with studies that swabbed patients presenting with a sore throat. The
+## model's consultations for GAS pharyngitis and the person-days they arise
+## from are accumulated by age group over the days marked in share_window
+## (the weeks for which the observed rate of consultation for pharyngitis of
+## any cause, all_cause_rate, was calculated). For each study the share is
+## the model's GAS consultations divided by the consultations of any cause
+## that were observed, each summed over the age groups that the study covers
+## (study_weight is the proportion of each age group that it includes).
+share_t <- if (time < 0) 0 else
+  share_window[max(1, min(as.integer(time) + 1, length(share_window)))]
+new_cum_gas_pharyngitis[] <-
+  cum_gas_pharyngitis[i] + sum(n_ES[i, ]) * share_t
+new_cum_person_days[] <- cum_person_days[i] + N[i] * dt * share_t
+update(cum_gas_pharyngitis[]) <- new_cum_gas_pharyngitis[i]
+update(cum_person_days[]) <- new_cum_person_days[i]
+study_gas_part[, ] <- study_weight[i, j] * new_cum_gas_pharyngitis[j]
+study_all_part[, ] <-
+  study_weight[i, j] * new_cum_person_days[j] * all_cause_rate[j]
+study_gas[] <- sum(study_gas_part[i, ]) * p_T
+study_all[] <- sum(study_all_part[i, ])
+update(study_share[]) <- if (study_all[i] > 0) study_gas[i] / study_all[i] else 0
+
 update(beta_t) <- beta * (1 + sigma * cos(2 * pi * (t0 + time - t_s) / 365.25))
 ## (there is no transmission from an age group with no population)
 lambda[, ] <- if (N[j] > 0) beta_t * m[i, j] *
@@ -306,6 +329,9 @@ initial(scarlet_fever_cases) <- 0
 initial(igas_inc, zero_every = 7) <- 0
 initial(births_inc, zero_every = 7) <- 0
 initial(net_leavers_inc, zero_every = 7) <- 0
+initial(cum_gas_pharyngitis[]) <- 0
+initial(cum_person_days[]) <- 0
+initial(study_share[]) <- 0
 initial(beta_t) <- 0
 initial(daily_gas_pharyngitis_rate) <- 0
 initial(daily_scarlet_fever_rate) <- 0
@@ -382,6 +408,20 @@ q_F <- parameter()
 dim(q_F) <- parameter(rank = 1)
 
 phi_S <- parameter()
+
+## Studies of the share of pharyngitis that is GAS (see above); by default
+## there is one study, with no weight on any age group and no data
+n_study <- parameter(1, type = "integer", constant = TRUE)
+study_weight <- parameter()
+all_cause_rate <- parameter()
+share_window <- parameter()
+dim(share_window) <- parameter(rank = 1)
+dim(study_weight) <- c(n_study, n_group)
+dim(all_cause_rate) <- n_group
+dim(cum_gas_pharyngitis, new_cum_gas_pharyngitis) <- n_group
+dim(cum_person_days, new_cum_person_days) <- n_group
+dim(study_gas_part, study_all_part) <- c(n_study, n_group)
+dim(study_gas, study_all, study_share) <- n_study
 
 ## Object dimensions
 
@@ -579,3 +619,18 @@ obs_daily_pharyngitis_rate_65_74 ~ Normal(
 obs_daily_pharyngitis_rate_75 ~ Normal(
   daily_gas_pharyngitis_rate_75 / etiologic_fraction_75,
   k_gp / etiologic_fraction_75)
+
+## Studies of the share of pharyngitis that is GAS: the number of patients
+## positive for GAS, of those swabbed, in each study. The share in a study
+## varies around the model's share, as studies differ in setting, methods
+## and time, with variance rho_share * share * (1 - share); no study is then
+## more informative than a binomial sample of size 1 / rho_share. The share
+## is kept inside the unit interval, so that a model with more consultations
+## for GAS than were observed for any cause is very unlikely, not impossible.
+rho_share <- parameter(0.01)
+obs_study_positive <- data()
+study_tested <- data()
+dim(obs_study_positive, study_tested, study_prob) <- n_study
+study_prob[] <- min(max(study_share[i], 1e-6), 1 - 1e-6)
+obs_study_positive[] ~ BetaBinomial(
+  size = study_tested[i], prob = study_prob[i], rho = rho_share)

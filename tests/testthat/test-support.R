@@ -115,7 +115,7 @@ test_that("age_spline_polynomial", {
   expect_equal(tmp, exp(b0 + b1 * x + b2 * x ^ 2))
   expect_equal(tmp[1], exp(b0))
 
-  ## check can only input three coefs
+  ## check can only input three or four coefs
   expect_error(age_spline_polynomial(age, c(b0, b1)))
   expect_error(age_spline_polynomial(age, c(pars, 1)))
 
@@ -175,7 +175,19 @@ test_that("age_spline_gamma", {
 
   ## check can only input three coefs
   expect_error(age_spline_gamma(age, pars[-1]))
-  expect_error(age_spline_gamma(age, c(pars, 1)))
+  expect_error(age_spline_gamma(age, c(pars, 1, 1)),
+               "'pars' must be of length 3 or 4")
+
+  ## a fourth coefficient gives the level away from the peak
+  level <- 0.1
+  y <- age_spline_gamma(age, c(pars, level))
+  expect_equal(y, level + (peak - level) * f(age, mode, shape, 1))
+  expect_equal(age_spline_gamma(0, c(pars, level)), level)
+  expect_equal(age_spline_gamma(mode, c(pars, level)), peak)
+  expect_equal(age_spline_gamma(1e4, c(pars, level)), level)
+  expect_equal(age_spline_gamma(age, c(pars, 0)), age_spline_gamma(age, pars))
+  expect_equal(age_spline_gamma(age, c(pars, peak)), rep(peak, length(age)))
+  expect_error(age_spline_gamma(age, c(pars, 2)))
 
   ## check coefs are valid
   expect_error(age_spline_gamma(age, c(-1, shape, peak)))
