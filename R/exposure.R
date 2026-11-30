@@ -96,7 +96,7 @@ initial_exposure <- function(pars) {
   carriage <- pars$prev_A
   force_of_infection <- function(ratio) {
     prevalence <- carriage * (pars$theta_A + ratio / pars$delta_A)
-    pars$beta * c(pars$m %*% prevalence)
+    pars$beta * c(mean_contact(pars) %*% prevalence)
   }
 
   ## Class distribution by age group given that ratio in each age group
@@ -220,4 +220,15 @@ seasonal_carriage <- function(time, sigma, t_s, delta_A) {
   k <- sigma / (w * delta_A)
   ## (scaled so that neither part overflows where carriage is very short)
   exp(k * (sin(w * (time - t_s)) - 1)) / besselI(k, 0, expon.scaled = TRUE)
+}
+
+## The contact matrix averaged over the school calendar: contacts made at
+## school are reduced by the proportion kappa_school on the days that
+## schools are closed (see the model)
+mean_contact <- function(pars) {
+  if (is.null(pars$m_school) || is.null(pars$school_open)) {
+    return(pars$m)
+  }
+  closed <- mean(1 - pars$school_open)
+  pars$m - (pars$kappa_school %||% 0) * closed * pars$m_school
 }

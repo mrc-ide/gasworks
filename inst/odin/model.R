@@ -195,8 +195,16 @@ study_all[] <- sum(study_all_part[i, ])
 update(study_share[]) <- if (study_all[i] > 0) study_gas[i] / study_all[i] else 0
 
 update(beta_t) <- beta * (1 + sigma * cos(2 * pi * (t0 + time - t_s) / 365.25))
+## Contact between age groups falls when schools are closed: a proportion
+## kappa_school of the contacts made at school (m_school, which are part of
+## m) is lost. school_open is the proportion of schools open on each day
+## (from day zero; its first value is used before then, and its last value
+## after it ends).
+school_closed <-
+  1 - school_open[max(1, min(as.integer(time) + 1, length(school_open)))]
+m_t[, ] <- m[i, j] - kappa_school * school_closed * m_school[i, j]
 ## (there is no transmission from an age group with no population)
-lambda[, ] <- if (N[j] > 0) beta_t * m[i, j] *
+lambda[, ] <- if (N[j] > 0) beta_t * m_t[i, j] *
   (sum(A[j, , ]) * theta_A + sum(S[j, , ]) + sum(P[j, , ])) / N[j] else 0
 foi[] <- sum(lambda[i, ])
 
@@ -409,6 +417,12 @@ dim(q_F) <- parameter(rank = 1)
 
 phi_S <- parameter()
 
+## School holidays (see above); by default they have no effect
+m_school <- parameter()
+school_open <- parameter()
+dim(school_open) <- parameter(rank = 1)
+kappa_school <- parameter(0)
+
 ## Studies of the share of pharyngitis that is GAS (see above); by default
 ## there is one study, with no weight on any age group and no data
 n_study <- parameter(1, type = "integer", constant = TRUE)
@@ -425,7 +439,7 @@ dim(study_gas, study_all, study_share) <- n_study
 
 ## Object dimensions
 
-dim(m)      <- c(n_group, n_group)
+dim(m, m_school, m_t) <- c(n_group, n_group)
 dim(lambda) <- c(n_group, n_group)
 dim(foi)   <- n_group
 dim(omega) <- n_group
