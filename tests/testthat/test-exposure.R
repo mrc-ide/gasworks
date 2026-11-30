@@ -591,6 +591,11 @@ test_that("model_parameters describes immunity", {
   pars <- model_parameters(gas_pars)
   expect_equal(pars$rel_susceptibility, c(1, 0.5, 0.25))
   expect_equal(pars$rel_symptoms, c(1, 0.1, 0.01))
+  expect_equal(pars$rel_scarlet_fever, c(1, 1, 1))
+  gas_pars$eta_F <- 0.2
+  expect_equal(model_parameters(gas_pars)$rel_scarlet_fever, c(1, 0.2, 0.04))
+  gas_pars$rel_scarlet_fever <- c(1, 0.7, 0)
+  expect_equal(model_parameters(gas_pars)$rel_scarlet_fever, c(1, 0.7, 0))
   expect_equal(pars$eta_U, 0.5)
   expect_equal(pars$eta_S, 0.1)
 
@@ -637,6 +642,12 @@ test_that("check_gas_parameters checks immunity", {
   ## the probability of symptoms cannot exceed 1 in any class
   check(rel_symptoms = c(1, 2, 0.5),
         error = "'p_S \\* rel_symptoms' must be between 0 and 1")
+  check(rel_scarlet_fever = c(1, 0.5),
+        error = "'rel_scarlet_fever' must be of length 3")
+  check(rel_scarlet_fever = c(1, -1, 0.5),
+        error = "'rel_scarlet_fever' must be greater than or equal to 0")
+  check(rel_scarlet_fever = c(1, 2000, 0.5),
+        error = "'p_F \\* rel_scarlet_fever' must be between 0 and 1")
   check(delta_R = -1, error = "'delta_R' must be greater than or equal to 0")
   check(U0 = pars$U0[, 1:2], error = "'U0' must be of length 6")
   check(U0 = t(pars$U0), error = "'U0' must be of dimension 2, 3")
@@ -876,18 +887,22 @@ test_that("initial_exposure solves its equations", {
     s <- pars$rel_susceptibility
     q <- pars$p_S * pars$rel_symptoms
 
-    ## share of infections that are symptomatic, by age group
-    q_mean <- drop(p %*% (s * q)) / drop(p %*% s)
-    ## symptomatic infections for each carrier, and how long they are
-    ## infectious for
-    infectious <- (1 - pars$p_F) * pars$delta_S + pars$p_F * pars$delta_P
-    prevalence <- pars$prev_A *
-      (pars$theta_A + q_mean / (1 - q_mean) * infectious / pars$delta_A)
+    p_f <- pars$p_F * pars$rel_scarlet_fever
+    ## for each infection in a class: days of infectious symptoms (as
+    ## pharyngitis, or before the rash of scarlet fever), and the chance
+    ## of carriage
+    infectious <- q * ((1 - p_f) * pars$delta_S + p_f * pars$delta_P)
+    carrier <- 1 - q
+    ## so, by age group, days of infectious symptoms for each day of
+    ## carriage
+    ratio <- drop(p %*% (s * infectious)) / drop(p %*% (s * carrier)) /
+      pars$delta_A
+    prevalence <- pars$prev_A * (pars$theta_A + ratio)
     foi <- pars$beta * drop(pars$m %*% prevalence)
 
     ## time from infection to being uninfected again, in weeks
-    episode <- (q * (pars$delta_E + (1 - pars$p_F) * pars$delta_S +
-                       pars$p_F * (pars$delta_P + pars$delta_F) +
+    episode <- (q * (pars$delta_E + (1 - p_f) * pars$delta_S +
+                       p_f * (pars$delta_P + pars$delta_F) +
                        pars$delta_R) +
                   (1 - q) * (pars$delta_A + pars$p_R * pars$delta_R)) / 7
     turnover <- c(pars$alpha, pars$r_age * pars$N0[-4]) / pars$N0
@@ -911,6 +926,15 @@ test_that("initial_exposure solves its equations", {
   ## and with stronger feedback from symptoms to transmission
   check(beta = 0.2, eta_U = 0.9, eta_S = 0.1, p_S = 0.9, delta_A = 20,
         theta_A = 0.1)
+  ## and where scarlet fever is common in the first infection only, with
+  ## a long time before its rash
+  p_all <- check(beta = 0.3, eta_U = 0.7, eta_S = 0.5, p_S = 0.4,
+                 delta_A = 60, theta_A = 0.5, prev_A = rep(0.005, 4),
+                 p_F = 0.9, delta_P = 30)
+  p_first <- check(beta = 0.3, eta_U = 0.7, eta_S = 0.5, p_S = 0.4,
+                   delta_A = 60, theta_A = 0.5, prev_A = rep(0.005, 4),
+                   p_F = 0.9, delta_P = 30, eta_F = 0.1)
+  expect_false(isTRUE(all.equal(p_first, p_all)))
 })
 
 test_that("initial_exposure is close to the equilibrium of the model", {
@@ -954,6 +978,10 @@ test_that("initial_exposure is close to the equilibrium of the model", {
   ## and for a single group
   check(demographic_parameters(1), beta = 1, p_S = 0.4, delta_A = 150,
         theta_A = 0.5, eta_U = 0.3, eta_S = 0.2)
+  ## with scarlet fever that is common, slow, and mostly a first infection
+  check(dem_pars, beta = 0.4, p_S = 0.4, delta_A = 60, theta_A = 0.5,
+        eta_U = 0.7, eta_S = 0.5, eta_F = 0.2, p_F = 0.8, delta_P = 20,
+        delta_F = 20)
 })
 
 test_that("initial_parameters divides people between the classes", {
@@ -1077,6 +1105,7 @@ test_that("the single-group model can be fitted with exposure classes", {
   expect_equal(pars$n_class, 3)
   expect_equal(pars$rel_susceptibility, 0.7^(0:2))
   expect_equal(pars$rel_symptoms, 0.4^(0:2))
+  expect_equal(pars$rel_scarlet_fever, c(1, 1, 1))
   expect_equal(dim(pars$U0), c(1, 3))
   expect_equal(pars$delta_R, 0)
   ## fitted values reach the model unchanged
@@ -1130,16 +1159,17 @@ test_that("the age-structured model can be fitted with exposure classes", {
              grep("prev_R$", names(gas_pars), value = TRUE))] <- NULL
   expect_false(any(grepl("prev_R", names(gas_pars))))
 
-  nms <- c("beta", "eta_U", "eta_S", "b0_prev_A", "k_gp")
+  nms <- c("beta", "eta_U", "eta_S", "eta_F", "b0_prev_A", "k_gp")
   fixed <- c(gas_pars[setdiff(names(gas_pars), nms)], list(n_class = 4L))
   packer <- helium_packer(nms, NULL, fixed)
 
-  x <- c(2, 0.8, 0.5, 10, 1)
+  x <- c(2, 0.8, 0.5, 0.3, 10, 1)
   pars <- packer$unpack(x)
   n_group <- helium_age_groups()$n_group
   expect_identical(pars$n_class, 4L)
   expect_equal(pars$rel_susceptibility, 0.8^(0:3))
   expect_equal(pars$rel_symptoms, 0.5^(0:3))
+  expect_equal(pars$rel_scarlet_fever, 0.3^(0:3))
   expect_equal(pars$delta_R, 0)
   expect_equal(pars$p_R, 0)
   expect_equal(pars$prev_R, rep(0, n_group))
@@ -1166,7 +1196,7 @@ test_that("the age-structured model can be fitted with exposure classes", {
   unfilter <- helium_filter(data, 1, deterministic = TRUE)
   ll_det <- dust2::dust_likelihood_run(unfilter, pars)
   expect_true(is.finite(ll_det))
-  for (i in 2:3) {
+  for (i in 2:4) {
     x2 <- x
     x2[[i]] <- 0.95
     expect_false(isTRUE(all.equal(
@@ -1361,4 +1391,90 @@ test_that("the seasonal adjustment starts the model on its cycle", {
   ## are wrong
   from_start <- restart(carriage, FALSE)
   expect_gt(from_start$class, 5 * adjusted$class)
+})
+
+## ---------------------------------------------------------------------------
+## 6. Scarlet fever by exposure class
+
+test_that("scarlet fever follows the class exactly", {
+  ## nobody is infected, so the only movement is of those incubating at
+  ## the start, in every age group and class
+  pars <- exposure_parameters(n_group = 2, n_class = 3, beta = 0, p_F = 0.4)
+  rel <- c(1, 0.5, 0.1)
+  pars$rel_scarlet_fever <- rel
+  pars <- clear_initial(pars)
+  e0 <- matrix(c(1e4, 5e3, 2.2e4, 3e3, 3e4, 1.7e4), 2, 3)
+  pars$E0[, , 1] <- e0
+  pars$U0[] <- 1e5
+  y <- simulate_deterministic(pars, 0:1)
+
+  ## after a day, those whose incubation has ended have pharyngitis, or
+  ## are on the way to scarlet fever, in a proportion that depends on class
+  ended <- e0 * (1 - exp(-1 / pars$delta_E))
+  to_scarlet_fever <- ended * rep(0.4 * rel, each = 2)
+  expect_equal(y$E[, , 1, 2], e0 - ended, tolerance = 1e-12)
+  expect_equal(y$P[, , 1, 2], to_scarlet_fever, tolerance = 1e-12)
+  expect_equal(y$S[, , 1, 2], ended - to_scarlet_fever, tolerance = 1e-12)
+  expect_equal(y$gas_pharyngitis_inc_by_group[, 2],
+               rowSums(ended - to_scarlet_fever), tolerance = 1e-12)
+  expect_equal(length(unique(c(to_scarlet_fever))), 6)
+})
+
+test_that("a class that does not get scarlet fever gets pharyngitis", {
+  pars <- exposure_parameters(n_class = 2, p_S = 1, p_F = 0.5)
+  pars$rel_scarlet_fever <- c(1, 0)
+  pars <- clear_initial(pars)
+  pars$U0[1, 2] <- 9e5
+  pars$E0[1, 2, 1] <- 1e5
+  y <- simulate_unpacked(pars, seq(0, 182, by = 7), n_particles = 3)
+
+  expect_true(all(y$infections_inc[, -1] > 0))
+  expect_true(all(y$gas_pharyngitis_inc[, -1] > 0))
+  expect_true(all(y$P == 0))
+  expect_true(all(y$F == 0))
+  expect_true(all(y$scarlet_fever_inc == 0))
+  expect_true(all(y$scarlet_fever_cases == 0))
+
+  ## while the first class does
+  pars <- clear_initial(pars)
+  pars$U0[1, 1] <- 9e5
+  pars$E0[1, 1, 1] <- 1e5
+  y <- simulate_unpacked(pars, c(0, 7, 14), n_particles = 3)
+  expect_true(all(y$scarlet_fever_inc[, -1] > 0))
+  expect_true(all(y$P[1, 1, 1, , -1] > 0))
+  expect_true(all(y$P[1, 2, 1, , 2] == 0))
+})
+
+test_that("immunity to scarlet fever leaves pharyngitis in adults", {
+  ## Four age groups that mix evenly, run until the model settles. With
+  ## immunity against scarlet fever that builds with exposure, scarlet fever
+  ## falls with age faster than pharyngitis does.
+  rates <- function(...) {
+    pars <- exposure_parameters(n_group = 4, n_class = 4, beta = 1,
+                                p_S = 0.4, p_F = 0.1, delta_A = 60,
+                                theta_A = 0.5, eta_U = 0.7, eta_S = 0.8, ...,
+                                demographic_pars = stable_demography())
+    y <- simulate_deterministic(pars, c(290, 300) * 364)
+    expect_equal(y$prev_class[, , 2], y$prev_class[, , 1], tolerance = 1e-6)
+    list(pharyngitis = y$gas_pharyngitis_inc_by_group[, 2] / y$N[, 2],
+         scarlet_fever = y$scarlet_fever_inc_by_group[, 2] / y$N[, 2])
+  }
+  ## without it, a tenth of symptomatic infections are scarlet fever at
+  ## every age
+  none <- rates()
+  expect_equal(none$scarlet_fever / (none$scarlet_fever + none$pharyngitis),
+               rep(0.1, 4), tolerance = 1e-3)
+
+  immune <- rates(eta_F = 0.2)
+  share <- immune$scarlet_fever /
+    (immune$scarlet_fever + immune$pharyngitis)
+  expect_true(all(diff(share) < 0))
+  expect_lt(share[[1]], 0.1)
+  expect_lt(share[[4]], share[[1]] / 2)
+  ## oldest relative to youngest: scarlet fever falls further
+  expect_lt(immune$scarlet_fever[[4]] / immune$scarlet_fever[[1]],
+            immune$pharyngitis[[4]] / immune$pharyngitis[[1]] / 2)
+  ## and adults keep most of their pharyngitis
+  expect_gt(immune$pharyngitis[[4]] / immune$pharyngitis[[1]], 0.3)
+  expect_true(all(immune$pharyngitis > none$pharyngitis))
 })

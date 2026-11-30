@@ -43,6 +43,7 @@ upgrade_legacy_parameters <- function(pars) {
   pars$n_class <- 1
   pars$rel_susceptibility <- 1
   pars$rel_symptoms <- 1
+  pars$rel_scarlet_fever <- 1
   pars$U0 <- array(pars$U0, c(n_group, 1))
   for (nm in c("A0", "E0", "S0", "P0", "F0", "R0")) {
     pars[[nm]] <- array(pars[[nm]], c(n_group, 1, length(pars[[nm]]) / n_group))
