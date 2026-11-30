@@ -241,7 +241,7 @@ test_that("the transmission rate is calculated correctly", {
 
 test_that("incidence time series output correctly", {
   pars <- example_parameters()
-  pars$omega <- 0
+  pars$omega[] <- 0
   pars$alpha <- 0
   pars$delta_F <- Inf
   pars$delta_S <- Inf

@@ -30,6 +30,8 @@ dim(rel_susceptibility, rel_symptoms, rel_scarlet_fever) <- n_class
 ## end of the series, and at their first before time zero (the model can be
 ## started earlier, to let it settle before the period of interest)
 alpha_t <- alpha[max(1, min(as.integer(time) + 1, length(alpha)))]
+## Net rate of leaving the population, by age group (rows) and day (columns)
+omega_t[] <- omega[i, max(1, min(as.integer(time) + 1, ncol(omega)))]
 ## Probability of reporting a scarlet fever case (time-varying)
 q_F_t <- q_F[max(1, min(as.integer(time) + 1, length(q_F)))]
 
@@ -194,8 +196,6 @@ study_gas[] <- sum(study_gas_part[i, ]) * p_T
 study_all[] <- sum(study_all_part[i, ])
 update(study_share[]) <- if (study_all[i] > 0) study_gas[i] / study_all[i] else 0
 
-update(beta_t) <- beta * (1 + sigma * cos(2 * pi * (t0 + time - t_s) / 365.25))
-## Contact between age groups falls when schools are closed: a proportion
 ## Invasive disease by age. Cases are counted for each of a number of
 ## observations, each of which covers some age groups (igas_age_group, one
 ## where an age group is included) over some days (igas_age_window, one on
@@ -214,6 +214,8 @@ update(igas_age_total[]) <- new_igas_age_total[i]
 update(igas_age_share[]) <- if (new_igas_age_total[i] > 0)
   new_igas_age_count[i] / new_igas_age_total[i] else 0
 
+update(beta_t) <- beta * (1 + sigma * cos(2 * pi * (t0 + time - t_s) / 365.25))
+## Contact between age groups falls when schools are closed: a proportion
 ## kappa_school of the contacts made at school (m_school, which are part of
 ## m) is lost. school_open is the proportion of schools open on each day
 ## (from day zero; its first value is used before then, and its last value
@@ -250,13 +252,13 @@ n_xU[1] <- round(alpha_t * dt_week)
 ## note that this can be negative when there is a net population increase due
 ## to immigration > emigration + death. entrants are distributed across disease
 ## states in proportion to the general population.
-n_Ux[, ]   <- round(U[i, j] * omega[i] * dt_week)
-n_Ax[, , ] <- round(A[i, j, k] * omega[i] * dt_week)
-n_Ex[, , ] <- round(E[i, j, k] * omega[i] * dt_week)
-n_Sx[, , ] <- round(S[i, j, k] * omega[i] * dt_week)
-n_Px[, , ] <- round(P[i, j, k] * omega[i] * dt_week)
-n_Fx[, , ] <- round(F[i, j, k] * omega[i] * dt_week)
-n_Rx[, , ] <- round(R[i, j, k] * omega[i] * dt_week)
+n_Ux[, ]   <- round(U[i, j] * omega_t[i] * dt_week)
+n_Ax[, , ] <- round(A[i, j, k] * omega_t[i] * dt_week)
+n_Ex[, , ] <- round(E[i, j, k] * omega_t[i] * dt_week)
+n_Sx[, , ] <- round(S[i, j, k] * omega_t[i] * dt_week)
+n_Px[, , ] <- round(P[i, j, k] * omega_t[i] * dt_week)
+n_Fx[, , ] <- round(F[i, j, k] * omega_t[i] * dt_week)
+n_Rx[, , ] <- round(R[i, j, k] * omega_t[i] * dt_week)
 
 ## calculate net aging; people keep their exposure class as they age
 n_Ui[, ] <-
@@ -359,11 +361,11 @@ initial(net_leavers_inc, zero_every = 7) <- 0
 initial(cum_gas_pharyngitis[]) <- 0
 initial(cum_person_days[]) <- 0
 initial(study_share[]) <- 0
-initial(beta_t) <- 0
-initial(daily_gas_pharyngitis_rate) <- 0
 initial(igas_age_count[]) <- 0
 initial(igas_age_total[]) <- 0
 initial(igas_age_share[]) <- 0
+initial(beta_t) <- 0
+initial(daily_gas_pharyngitis_rate) <- 0
 initial(daily_scarlet_fever_rate) <- 0
 initial(etiologic_fraction) <- 0
 
@@ -431,7 +433,8 @@ theta_A <- parameter()
 
 alpha <- parameter() # time-varying number of births
 dim(alpha) <- parameter(rank = 1)
-omega <- parameter()
+omega <- parameter() # time-varying net rate of leaving the population
+dim(omega) <- parameter(rank = 2)
 r_age <- parameter(0) # rate of aging - determined by group size
 
 q_F <- parameter()
@@ -459,9 +462,6 @@ dim(cum_person_days, new_cum_person_days) <- n_group
 dim(study_gas_part, study_all_part) <- c(n_study, n_group)
 dim(study_gas, study_all, study_share) <- n_study
 
-## Object dimensions
-
-dim(m, m_school, m_t) <- c(n_group, n_group)
 ## Invasive disease by age (see above); by default the risk is the same at
 ## every age, and there is one observation, of no age group, with no data
 rel_igas <- parameter()
@@ -476,9 +476,12 @@ dim(igas_age_count, new_igas_age_count) <- n_igas_age
 dim(igas_age_total, new_igas_age_total) <- n_igas_age
 dim(igas_age_share) <- n_igas_age
 
+## Object dimensions
+
+dim(m, m_school, m_t) <- c(n_group, n_group)
 dim(lambda) <- c(n_group, n_group)
 dim(foi)   <- n_group
-dim(omega) <- n_group
+dim(omega_t) <- n_group
 dim(phi_S) <- n_group
 
 dim(U, U0) <- c(n_group, n_class)
