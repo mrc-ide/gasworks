@@ -57,8 +57,9 @@ hydrogen_compare <- function(state, observed, pars) {
     stop("missing or misnamed data")
   }
 
-  ll_pharyngitis <- ll_norm(observed$daily_pharyngitis_rate * pars$phi_S,
-                            state["daily_gas_pharyngitis_rate", ], pars$k_gp)
+  ll_pharyngitis <- ll_pharyngitis(observed$daily_pharyngitis_rate,
+                                   state["daily_gas_pharyngitis_rate", ],
+                                   pars$phi_S, pars$k_gp)
 
   ll_sf_cases <- ll_nbinom(observed$scarlet_fever_cases,
                            state["scarlet_fever_cases", ],
@@ -70,7 +71,8 @@ hydrogen_compare <- function(state, observed, pars) {
   ll_igas <- ll_nbinom(observed$igas_inc, state["igas_inc", ],
                        pars$k_hpr, pars$exp_noise)
 
-  ll_pharyngitis + ll_sf_cases + ll_sf_rate + ll_igas
+  ll_pharyngitis + ll_sf_cases + ll_sf_rate + ll_igas +
+    ll_consultations(state, observed, pars, "")
 }
 
 ##' @title Prepare particle filter data for the hydrogen model
@@ -83,13 +85,25 @@ hydrogen_compare <- function(state, observed, pars) {
 ##' set to `NA`.
 ##' @export
 hydrogen_prepare_data <- function(data) {
-  prepare_data(data, hydrogen_fitted_states())
+  prepare_data(data, hydrogen_fitted_states(), "")
 }
 
 ##' @title Create particle filter for hydrogen model
 ##' @inheritParams hydrogen_prepare_data
 ##' @param n_particles The number of particles to simulate
 ##' @param n_threads The number of threads to use
+##' @param burnin The number of days before day zero at which to start the
+##' model, as a whole number of weeks. The starting position (see
+##' [initial_parameters()]) then applies at the start of this burn-in
+##' period, during which the model settles: symptomatic infections appear,
+##' and carriage moves from its starting level to the point of its seasonal
+##' cycle that the model reaches at day zero. Births and the probability of
+##' reporting are held at their first values until day zero, while
+##' transmission follows its seasonal cycle. (Any seasonal adjustment of
+##' the starting carriage is for day zero, so a burn-in should then be a
+##' whole number of years, to the nearest week.) The population changes
+##' during the burn-in as it does afterwards, so that it differs slightly
+##' from `N0` at day zero.
 ##' @param seed The random number seed, see [dust2::dust_filter_create()]
 ##' @param deterministic Logical, indicating if a deterministic likelihood
 ##' should be created with [dust2::dust_unfilter_create()], in which case
@@ -98,9 +112,9 @@ hydrogen_prepare_data <- function(data) {
 ##' [dust2::dust_likelihood_run()]
 ##' @export
 hydrogen_filter <- function(data, n_particles, n_threads = 1, seed = NULL,
-                            deterministic = FALSE) {
+                            deterministic = FALSE, burnin = 0) {
   data <- hydrogen_prepare_data(data)
-  create_filter(data, n_particles, n_threads, seed, deterministic)
+  create_filter(data, n_particles, n_threads, seed, deterministic, burnin)
 }
 
 ##' @title Create transform function for hydrogen model

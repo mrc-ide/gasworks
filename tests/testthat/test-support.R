@@ -219,3 +219,15 @@ test_that("mean_age_spline", {
                   age_spline_gamma))
 
 })
+
+test_that("ll_pharyngitis is a density of the observed rate", {
+  ## the density of obs * fraction ~ Normal(model, k), as a density of obs
+  expect_equal(ll_pharyngitis(12, c(2, 3), 0.25, 0.5),
+               dnorm(12 * 0.25, c(2, 3), 0.5, log = TRUE) + log(0.25))
+  expect_equal(ll_pharyngitis(NA, c(2, 3), 0.25, 0.5), c(0, 0))
+  ## it integrates to 1 over the observed rate, whatever the fraction
+  f <- function(x, fraction) exp(ll_pharyngitis(x, 2, fraction, 0.5))
+  expect_equal(integrate(f, -Inf, Inf, fraction = 0.25)$value, 1)
+  expect_equal(integrate(f, -Inf, Inf, fraction = 0.01)$value, 1,
+               tolerance = 1e-6)
+})

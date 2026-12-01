@@ -7,7 +7,12 @@
 ##' @export
 
 check_gas_parameters <- function(pars, n_group = 1) {
+  pars$n_class <- pars$n_class %||% 1
   with(pars, {
+    assert_positive_integer(n_class, 1)
+    assert_nonnegative(rel_susceptibility, n_class)
+    assert_nonnegative(rel_symptoms, n_class)
+    assert_unit_interval(p_S * rel_symptoms, n_class)
     assert_nonnegative(beta, 1)
     assert_nonnegative(sigma, 1)
     assert_positive(t_s, 1)
@@ -20,7 +25,7 @@ check_gas_parameters <- function(pars, n_group = 1) {
     assert_positive(delta_S, 1)
     assert_positive(delta_P, 1)
     assert_positive(delta_F, 1)
-    assert_positive(delta_R, 1)
+    assert_nonnegative(delta_R, 1)
     assert_positive_integer(k_A, 1)
     assert_positive_integer(k_E, 1)
     assert_positive_integer(k_S, 1)
@@ -29,13 +34,20 @@ check_gas_parameters <- function(pars, n_group = 1) {
     assert_positive_integer(k_R, 1)
     assert_unit_interval(theta_A, 1)
     assert_nonnegative_integer(alpha)
-    assert_nonnegative_integer(U0, n_group)
-    assert_nonnegative_integer(A0, n_group * k_A)
-    assert_nonnegative_integer(E0, n_group * k_E)
-    assert_nonnegative_integer(S0, n_group * k_S)
-    assert_nonnegative_integer(P0, n_group * k_P)
-    assert_nonnegative_integer(F0, n_group * k_F)
-    assert_nonnegative_integer(R0, n_group * k_R)
+    assert_nonnegative_integer(U0, n_group * n_class)
+    assert_nonnegative_integer(A0, n_group * n_class * k_A)
+    assert_nonnegative_integer(E0, n_group * n_class * k_E)
+    assert_nonnegative_integer(S0, n_group * n_class * k_S)
+    assert_nonnegative_integer(P0, n_group * n_class * k_P)
+    assert_nonnegative_integer(F0, n_group * n_class * k_F)
+    assert_nonnegative_integer(R0, n_group * n_class * k_R)
+    assert_dim(U0, c(n_group, n_class))
+    assert_dim(A0, c(n_group, n_class, k_A))
+    assert_dim(E0, c(n_group, n_class, k_E))
+    assert_dim(S0, c(n_group, n_class, k_S))
+    assert_dim(P0, c(n_group, n_class, k_P))
+    assert_dim(F0, c(n_group, n_class, k_F))
+    assert_dim(R0, c(n_group, n_class, k_R))
     assert_dim(m, c(n_group, n_group))
     assert_nonnegative(m)
     assert_nonnegative(r_age, 1)
@@ -103,10 +115,28 @@ no_gas_parameters <- function(n_group = 1) {
 }
 
 ##' @name model_parameters
-##' @title Demographic model parameters
-##' @description Demographic model parameters
-##' @param gas_pars A list of named fitted model parameters
-##' @param initial_pars default NULL uses `N0`, `prev_A` and `prev_R` to
+##' @title Model parameters
+##' @description Create the list of parameters required by the [model] from
+##'   the parameters that describe GAS.
+##'
+##'   Immunity is described by two mechanisms, either or both of which can
+##'   be used:
+##'
+##'   * Partial immunity that accumulates with exposure. The population is
+##'     divided into `n_class` exposure classes by the number of infections
+##'     that each person has completed. Each completed infection (with or
+##'     without symptoms) multiplies susceptibility to infection by `eta_U`
+##'     and the probability that an infection is symptomatic by `eta_S`, up
+##'     to `n_class - 1` infections. The effect of each class can instead be
+##'     given directly, as vectors `rel_susceptibility` and `rel_symptoms`.
+##'     The default, one class, has no partial immunity.
+##'   * A period of complete immunity (lasting `delta_R` days on average)
+##'     that follows every symptomatic infection, and a proportion `p_R` of
+##'     asymptomatic infections. The default, a duration of zero, has none.
+##' @param gas_pars A list of named model parameters. Those describing
+##'   immunity (`n_class`, `eta_U`, `eta_S`, `delta_R`, `p_R` and `prev_R`)
+##'   are optional.
+##' @param initial_pars default NULL uses [initial_parameters()] to
 ##' calculate the starting position
 ##' @param demographic_pars default NULL uses `demographic_parameters()`)
 ##' @inheritParams check_gas_parameters
@@ -133,9 +163,22 @@ model_parameters <- function(gas_pars, initial_pars = NULL,
   pars$k_F <- 2
   pars$k_R <- 1
 
+  ## immunity; defaults are used only where not supplied: one exposure class
+  ## (no partial immunity) and no period of complete immunity
+  pars$n_class <- pars$n_class %||% 1
+  pars$rel_susceptibility <- pars$rel_susceptibility %||%
+    exposure_effect(pars$eta_U %||% 1, pars$n_class)
+  pars$rel_symptoms <- pars$rel_symptoms %||%
+    exposure_effect(pars$eta_S %||% 1, pars$n_class)
+  pars$delta_R <- pars$delta_R %||% 0
+  pars$p_R <- pars$p_R %||% 0
+  pars$prev_R <- pars$prev_R %||% rep(0, n_group)
+
   ## observation parameters; defaults are used only where not supplied
   pars$k_gp <- pars$k_gp %||% 1
   pars$k_hpr <- pars$k_hpr %||% 1
+  pars$k_gp_sf <- pars$k_gp_sf %||% 1
+  pars$gp_sf_background <- pars$gp_sf_background %||% 0
 
   initial_pars <- initial_pars %||% initial_parameters(pars)
   pars <- c(pars, initial_pars)
@@ -162,30 +205,80 @@ demographic_parameters <- function(n_group = 1) {
 
 ##' @name initial_parameters
 ##' @title Initial conditions for the model
-##' @description Initial conditions for the model
-##' @param pars A parameter list containing `N0`, `prev_A` and `prev_R`.
-##' @return A named list of initial model states
+##' @description Initial conditions for the model. A proportion `prev_A` of
+##'   each age group starts as asymptomatic carriers, and a proportion
+##'   `prev_R` of the rest starts with complete immunity; nobody starts with
+##'   symptoms. Every compartment is divided between the exposure classes in
+##'   the proportions given by [initial_exposure()].
+##'
+##'   Where there is more than one exposure class, `prev_A` is taken to be
+##'   the mean prevalence of carriage over the year, which is what
+##'   [initial_exposure()] requires. The number of carriers at the start is
+##'   then adjusted to the point of the season that the model starts at (day
+##'   `t0`), using [seasonal_carriage()], so that the model starts on its
+##'   seasonal cycle. With a single class `prev_A` is the prevalence at the
+##'   start. Either can be changed with `prev_A_mean`.
+##' @param pars A parameter list containing `N0`, `prev_A` and `prev_R`,
+##'   and, if there is more than one exposure class (`n_class`), the
+##'   parameters required by [initial_exposure()]. If `prev_A_mean` is
+##'   `TRUE` (the default with more than one exposure class) then `prev_A`
+##'   is the mean prevalence of carriage over the year, and `sigma`, `t_s`
+##'   and `delta_A` are also required; if `FALSE` it is the prevalence at
+##'   the start.
+##' @return A named list of initial model states: `U0` (a matrix with a row
+##'   for each age group and a column for each exposure class), and `A0`,
+##'   `E0`, `S0`, `P0`, `F0` and `R0` (arrays with a third dimension for the
+##'   stages of each compartment)
 ##' @export
 initial_parameters <- function(pars) {
 
   # check parameters
   assert_nonnegative_integer(pars$N0)
   n_group <- length(pars$N0)
+  n_class <- pars$n_class %||% 1
+  assert_positive_integer(n_class, 1)
+  prev_R <- pars$prev_R %||% rep(0, n_group)
   assert_unit_interval(pars$prev_A, n_group)
-  assert_unit_interval(pars$prev_R, n_group)
+  assert_unit_interval(prev_R, n_group)
+  if (any(prev_R > 0) && (pars$delta_R %||% 0) == 0) {
+    stop("'prev_R' must be 0 when there is no period of complete immunity ",
+         "('delta_R' is 0)")
+  }
+
+  ## proportion of each age group in each exposure class
+  p <- if (n_class == 1) matrix(1, n_group, 1) else initial_exposure(pars)
+
+  ## divide the number in each stage of a compartment between the classes
+  by_class <- function(n, k) {
+    array(rep(split_by_proportion(n, p), k), c(n_group, n_class, k))
+  }
+  empty <- function(k) {
+    array(0, c(n_group, n_class, k))
+  }
+
+  ## carriage at the start: as given, or its mean over the year adjusted
+  ## to the point of the season at which the model starts
+  prev_A <- pars$prev_A
+  if (pars$prev_A_mean %||% (n_class > 1)) {
+    season <- seasonal_carriage(pars$t0 %||% 0, pars$sigma, pars$t_s,
+                                pars$delta_A)
+    prev_A <- pmin(prev_A * season, 1)
+  }
 
   ret <- list()
   # set initial asymptomatic prevalence and prevalence of immunity
-  ret$A0 <- matrix(round(pars$N0 * pars$prev_A / pars$k_A), ncol = pars$k_A)
-  ret$E0 <- matrix(0, n_group, pars$k_E)
-  ret$S0 <- matrix(0, n_group, pars$k_S)
-  ret$P0 <- matrix(0, n_group, pars$k_P)
-  ret$F0 <- matrix(0, n_group, pars$k_F)
-  ret$R0 <- matrix(round((pars$N0 - rowSums(ret$A0)) * pars$prev_R / pars$k_R),
-                   ncol = pars$k_R)
+  n_A <- round(pars$N0 * prev_A / pars$k_A)
+  n_R <- round((pars$N0 - n_A * pars$k_A) * prev_R / pars$k_R)
+  ret$A0 <- by_class(n_A, pars$k_A)
+  ret$E0 <- empty(pars$k_E)
+  ret$S0 <- empty(pars$k_S)
+  ret$P0 <- empty(pars$k_P)
+  ret$F0 <- empty(pars$k_F)
+  ret$R0 <- by_class(n_R, pars$k_R)
 
   # set initial uninfecteds
-  ret$U0 <- pars$N0 - rowSums(ret$A0) - rowSums(ret$R0)
+  ret$U0 <- split_by_proportion(
+    pars$N0 - n_A * pars$k_A - n_R * pars$k_R, p)
 
   ret
 }

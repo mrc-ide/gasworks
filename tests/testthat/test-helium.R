@@ -48,7 +48,12 @@ test_that("helium_compare", {
   ll <- helium_compare(state, observed, pars)
 
   expect_equal(length(ll), ncol(state))
-  expect_true(all(ll > helium_compare(state * 5, observed, pars)))
+  ## a worse fit: every modelled quantity (but not the etiologic fractions,
+  ## which are proportions) is five times too large
+  worse <- state
+  is_fraction <- grepl("^etiologic_fraction", rownames(state))
+  worse[!is_fraction, ] <- worse[!is_fraction, ] * 5
+  expect_true(all(ll > helium_compare(worse, observed, pars)))
   expect_equal(compare_compiled(sys, observed, helium_prepare_data), ll,
                tolerance = tolerance)
   expect_equal(
@@ -78,8 +83,9 @@ test_that("helium_compare", {
   expect_equal(
     helium_compare(state, observed_agg, pars),
     helium_compare(state, observed_none, pars) +
-    ll_norm(observed$daily_pharyngitis_rate * state["etiologic_fraction", ],
-            state["daily_gas_pharyngitis_rate", ], pars$k_gp),
+    ll_pharyngitis(observed$daily_pharyngitis_rate,
+                   state["daily_gas_pharyngitis_rate", ],
+                   state["etiologic_fraction", ], pars$k_gp),
     tolerance = tolerance)
   expect_equal(
     compare_compiled(sys, observed_agg, helium_prepare_data),
@@ -129,32 +135,13 @@ test_that("create_constant_log_likelihood", {
   }
 })
 
-example_helium_data <- function() {
-  data.frame(model_week = 1:6,
-             daily_pharyngitis_rate = 10:15,
-             daily_scarlet_fever_rate = 1:6,
-             scarlet_fever_cases = 100:105,
-             igas_inc = 90:95,
-             daily_pharyngitis_rate_04 = c(0:4, NA),
-             daily_pharyngitis_rate_05_14 = c(1:5, NA),
-             daily_pharyngitis_rate_15_44 = c(2:6, NA),
-             daily_pharyngitis_rate_45_64 = c(3:7, NA),
-             daily_pharyngitis_rate_65_74 = c(4:8, NA),
-             daily_pharyngitis_rate_75 = c(5:9, NA),
-             daily_scarlet_fever_rate_04 = 6:11,
-             daily_scarlet_fever_rate_05_14 = 7:12,
-             daily_scarlet_fever_rate_15_44 = 8:13,
-             daily_scarlet_fever_rate_45_64 = 9:14,
-             daily_scarlet_fever_rate_65_74 = 10:15,
-             daily_scarlet_fever_rate_75 = 11:16)
-}
-
 test_that("helium_prepare_data", {
   data <- example_helium_data()
   x <- helium_prepare_data(data)
   expect_s3_class(x, "dust_filter_data")
   expect_equal(x$time, data$model_week * 7)
-  expect_equal(names(x), c("time", paste0("obs_", model_data_names())))
+  expect_equal(names(x), c("time", paste0("obs_", model_data_names()),
+                 model_count_data_names()))
 
   ## the all-age scarlet fever rate is not fitted in the helium model
   expect_true(all(is.na(x$obs_daily_scarlet_fever_rate)))
@@ -295,4 +282,45 @@ test_that("packer errors if the transform changes a fitted parameter", {
   packer <- create_packer(c("a", "b"), function(pars) c(pars, list(c = 1)),
                           fixed = list(d = 4))
   expect_equal(packer$unpack(c(1, 2)), list(a = 1, b = 2, d = 4, c = 1))
+})
+
+test_that("helium can be compared with scarlet fever consultation counts", {
+  transform <- helium_create_transform(NULL)
+  pars <- transform(example_helium_parameters())
+  pars$k_gp_sf <- 0.2
+  sys <- system_at_week(pars)
+  groups <- names(helium_age_groups()$idx_ukhsa)
+  nms <- c("scarlet_fever_cases", "igas_inc", "daily_gas_pharyngitis_rate",
+           "etiologic_fraction",
+           paste0("etiologic_fraction_", groups),
+           paste0("daily_gas_pharyngitis_rate_", groups),
+           paste0("daily_scarlet_fever_rate_", groups))
+  state <- system_state(sys)[nms, ]
+  observed <- as.list(c(state[c("scarlet_fever_cases", "igas_inc"), 3],
+                        daily_pharyngitis_rate = 30))
+  observed[paste0("daily_pharyngitis_rate_", groups)] <- NA
+  observed[paste0("daily_scarlet_fever_rate_", groups)] <- NA
+  ll0 <- helium_compare(state, observed, pars)
+
+  exposure <- 5 * 320 * c(0.06, 0.12, 0.38, 0.26, 0.1, 0.08)
+  rate <- state[paste0("daily_scarlet_fever_rate_", groups), 3]
+  observed[paste0("gp_exposure_", groups)] <- exposure
+  observed[paste0("scarlet_fever_consultations_", groups)] <-
+    round(rate * exposure * 1.5)
+  ll <- helium_compare(state, observed, pars)
+  expect_true(all(ll < ll0))
+  expect_equal(compare_compiled(sys, observed, helium_prepare_data), ll,
+               tolerance = 1e-5)
+
+  ## a stream with no exposure is skipped
+  observed$gp_exposure_04 <- NA
+  ll1 <- helium_compare(state, observed, pars)
+  expect_true(all(ll1 > ll))
+  expect_equal(compare_compiled(sys, observed, helium_prepare_data), ll1,
+               tolerance = 1e-5)
+  ## the all-age count is not fitted in the helium model
+  observed$scarlet_fever_consultations <- 50
+  observed$gp_exposure <- 1600
+  expect_equal(compare_compiled(sys, observed, helium_prepare_data), ll1,
+               tolerance = 1e-5)
 })

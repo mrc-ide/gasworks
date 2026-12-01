@@ -4,46 +4,71 @@
 ## are given per week (as in the data, which are weekly), so we convert the time
 ## step into weeks here:
 dt_week <- dt / 7
-# i: number of age groups, j: number of Erlang compartments
+# Arrays are indexed by i: age group, j: exposure class, k: Erlang compartment
 n_group <- parameter(1, type = "integer", constant = TRUE)
 
+## Exposure classes. The population is divided by the number of infections
+## that each person has completed: none, one, two, ... up to n_class - 1 or
+## more (the last class is absorbing). Immunity is partial and accumulates
+## with exposure: each class has a susceptibility to infection, and a
+## probability of symptoms if infected, relative to those of people who have
+## never been infected. Any infection, symptomatic or not, moves a person up
+## one class when it ends. A person keeps the class they were infected in
+## until then, so that an infected person's class counts the infections they
+## had completed when they were infected.
+##
+## With one class (the default) there is no partial immunity, and the only
+## protection is the period of complete immunity (R) described below.
+n_class <- parameter(1, type = "integer", constant = TRUE)
+rel_susceptibility <- parameter()
+rel_symptoms <- parameter()
+dim(rel_susceptibility, rel_symptoms) <- n_class
+
 ## Daily time-varying inputs; values are held at their last entry after the
-## end of the series
-alpha_t <- alpha[min(as.integer(time) + 1, length(alpha))]
+## end of the series, and at their first before time zero (the model can be
+## started earlier, to let it settle before the period of interest)
+alpha_t <- alpha[max(1, min(as.integer(time) + 1, length(alpha)))]
 ## Probability of reporting a scarlet fever case (time-varying)
-q_F_t <- q_F[min(as.integer(time) + 1, length(q_F))]
+q_F_t <- q_F[max(1, min(as.integer(time) + 1, length(q_F)))]
 
 ## Core equations for transitions between compartments:
-update(U[])    <- U[i]    + dem_U[i]    + gas_U[i]
-update(A[, ])  <- A[i, j] + dem_A[i, j] + gas_A[i, j]
-update(E[, ])  <- E[i, j] + dem_E[i, j] + gas_E[i, j]
-update(S[, ])  <- S[i, j] + dem_S[i, j] + gas_S[i, j]
-update(P[, ])  <- P[i, j] + dem_P[i, j] + gas_P[i, j]
-update(F[, ])  <- F[i, j] + dem_F[i, j] + gas_F[i, j]
-update(R[, ])  <- R[i, j] + dem_R[i, j] + gas_R[i, j]
-update(N[])    <- N[i] + dem_N[i]
+update(U[, ])   <- U[i, j]    + dem_U[i, j]    + gas_U[i, j]
+update(A[, , ]) <- A[i, j, k] + dem_A[i, j, k] + gas_A[i, j, k]
+update(E[, , ]) <- E[i, j, k] + dem_E[i, j, k] + gas_E[i, j, k]
+update(S[, , ]) <- S[i, j, k] + dem_S[i, j, k] + gas_S[i, j, k]
+update(P[, , ]) <- P[i, j, k] + dem_P[i, j, k] + gas_P[i, j, k]
+update(F[, , ]) <- F[i, j, k] + dem_F[i, j, k] + gas_F[i, j, k]
+update(R[, , ]) <- R[i, j, k] + dem_R[i, j, k] + gas_R[i, j, k]
+update(N[])     <- N[i] + dem_N[i]
 
-n_Nx[] <- n_Ux[i] + sum(n_Ex[i, ]) + sum(n_Ax[i, ]) + sum(n_Sx[i, ]) +
-  sum(n_Px[i, ]) + sum(n_Fx[i, ]) + sum(n_Rx[i, ])
+n_Nx[] <- sum(n_Ux[i, ]) + sum(n_Ex[i, , ]) + sum(n_Ax[i, , ]) +
+  sum(n_Sx[i, , ]) + sum(n_Px[i, , ]) + sum(n_Fx[i, , ]) + sum(n_Rx[i, , ])
 
-dem_N[] <- dem_U[i] + sum(dem_E[i, ]) + sum(dem_A[i, ]) + sum(dem_S[i, ]) +
-  sum(dem_P[i, ]) + sum(dem_F[i, ]) + sum(dem_R[i, ])
+dem_N[] <- sum(dem_U[i, ]) + sum(dem_E[i, , ]) + sum(dem_A[i, , ]) +
+  sum(dem_S[i, , ]) + sum(dem_P[i, , ]) + sum(dem_F[i, , ]) +
+  sum(dem_R[i, , ])
 
 ## Output prevalence
-update(prev_A[]) <- sum(A[i, ]) / N[i]
-update(prev_R[]) <- sum(R[i, ]) / N[i]
+update(prev_A[]) <- sum(A[i, , ]) / N[i]
+update(prev_R[]) <- sum(R[i, , ]) / N[i]
+## Proportion of each age group in each exposure class (in any compartment)
+update(prev_class[, ]) <- (
+  U[i, j] + sum(A[i, j, ]) + sum(E[i, j, ]) + sum(S[i, j, ]) +
+    sum(P[i, j, ]) + sum(F[i, j, ]) + sum(R[i, j, ])) / N[i]
 
 ## Output incidence flows:
 update(births_inc) <- births_inc + sum(n_xU[])
 
 update(net_leavers_inc) <- net_leavers_inc + sum(n_Nx[])
 
-update(infections_inc) <- infections_inc + sum(n_UE[]) + sum(n_UA[])
+update(infections_inc) <- infections_inc + sum(n_UE) + sum(n_UA)
 
-new_gas_pharyngitis_inc_by_group[] <- gas_pharyngitis_inc_by_group[i] + n_ES[i]
+new_gas_pharyngitis_inc_by_group[] <-
+  gas_pharyngitis_inc_by_group[i] + sum(n_ES[i, ])
 update(gas_pharyngitis_inc_by_group[]) <- new_gas_pharyngitis_inc_by_group[i]
 
-new_scarlet_fever_inc_by_group[] <- scarlet_fever_inc_by_group[i] + n_PF[i]
+new_scarlet_fever_inc_by_group[] <-
+  scarlet_fever_inc_by_group[i] + sum(n_PF[i, ])
 update(scarlet_fever_inc_by_group[]) <- new_scarlet_fever_inc_by_group[i]
 
 # output all-group incidence flows
@@ -147,19 +172,22 @@ update(etiologic_fraction_75) <- (
 update(beta_t) <- beta * (1 + sigma * cos(2 * pi * (t0 + time - t_s) / 365.25))
 ## (there is no transmission from an age group with no population)
 lambda[, ] <- if (N[j] > 0) beta_t * m[i, j] *
-  (sum(A[j, ]) * theta_A + sum(S[j, ]) + sum(P[j, ])) / N[j] else 0
+  (sum(A[j, , ]) * theta_A + sum(S[j, , ]) + sum(P[j, , ])) / N[j] else 0
 foi[] <- sum(lambda[i, ])
 
 ## Total rates of transmission out of each (sub)compartment. The force of
 ## infection is a rate per week; durations (delta) are in days, so the rates
-## of progression are per day.
-r_U[]  <- foi[i]
+## of progression are per day. Susceptibility to infection depends on the
+## exposure class.
+r_U[, ] <- foi[i] * rel_susceptibility[j]
 r_A[]  <- k_A / delta_A
 r_E[]  <- k_E / delta_E
 r_S[]  <- k_S / delta_S
 r_P[]  <- k_P / delta_P
 r_F[]  <- k_F / delta_F
-r_R[]  <- k_R / delta_R
+## Complete immunity (R) is optional: if its duration is zero then nobody
+## enters R, and anybody who starts there leaves on the first step
+p_leave_R <- if (delta_R > 0) 1 - exp(-k_R / delta_R * dt) else 1
 # rate of developing iGAS
 r_I[]  <- foi[i] * p_I
 
@@ -170,83 +198,101 @@ n_xU[1] <- round(alpha_t * dt_week)
 ## note that this can be negative when there is a net population increase due
 ## to immigration > emigration + death. entrants are distributed across disease
 ## states in proportion to the general population.
-n_Ux[]   <- round(U[i] * omega[i] * dt_week)
-n_Ax[, ] <- round(A[i, j] * omega[i] * dt_week)
-n_Ex[, ] <- round(E[i, j] * omega[i] * dt_week)
-n_Sx[, ] <- round(S[i, j] * omega[i] * dt_week)
-n_Px[, ] <- round(P[i, j] * omega[i] * dt_week)
-n_Fx[, ] <- round(F[i, j] * omega[i] * dt_week)
-n_Rx[, ] <- round(R[i, j] * omega[i] * dt_week)
+n_Ux[, ]   <- round(U[i, j] * omega[i] * dt_week)
+n_Ax[, , ] <- round(A[i, j, k] * omega[i] * dt_week)
+n_Ex[, , ] <- round(E[i, j, k] * omega[i] * dt_week)
+n_Sx[, , ] <- round(S[i, j, k] * omega[i] * dt_week)
+n_Px[, , ] <- round(P[i, j, k] * omega[i] * dt_week)
+n_Fx[, , ] <- round(F[i, j, k] * omega[i] * dt_week)
+n_Rx[, , ] <- round(R[i, j, k] * omega[i] * dt_week)
 
-## calculate net aging
-n_Ui[] <- (if (i > 1) U[i - 1] else 0) - (if (i < n_group) U[i] else 0)
-n_Ai[, ] <- (if (i > 1) A[i - 1, j] else 0) - (if (i < n_group) A[i, j] else 0)
-n_Ei[, ] <- (if (i > 1) E[i - 1, j] else 0) - (if (i < n_group) E[i, j] else 0)
-n_Si[, ] <- (if (i > 1) S[i - 1, j] else 0) - (if (i < n_group) S[i, j] else 0)
-n_Pi[, ] <- (if (i > 1) P[i - 1, j] else 0) - (if (i < n_group) P[i, j] else 0)
-n_Fi[, ] <- (if (i > 1) F[i - 1, j] else 0) - (if (i < n_group) F[i, j] else 0)
-n_Ri[, ] <- (if (i > 1) R[i - 1, j] else 0) - (if (i < n_group) R[i, j] else 0)
+## calculate net aging; people keep their exposure class as they age
+n_Ui[, ] <-
+  (if (i > 1) U[i - 1, j] else 0) - (if (i < n_group) U[i, j] else 0)
+n_Ai[, , ] <-
+  (if (i > 1) A[i - 1, j, k] else 0) - (if (i < n_group) A[i, j, k] else 0)
+n_Ei[, , ] <-
+  (if (i > 1) E[i - 1, j, k] else 0) - (if (i < n_group) E[i, j, k] else 0)
+n_Si[, , ] <-
+  (if (i > 1) S[i - 1, j, k] else 0) - (if (i < n_group) S[i, j, k] else 0)
+n_Pi[, , ] <-
+  (if (i > 1) P[i - 1, j, k] else 0) - (if (i < n_group) P[i, j, k] else 0)
+n_Fi[, , ] <-
+  (if (i > 1) F[i - 1, j, k] else 0) - (if (i < n_group) F[i, j, k] else 0)
+n_Ri[, , ] <-
+  (if (i > 1) R[i - 1, j, k] else 0) - (if (i < n_group) R[i, j, k] else 0)
 
-## Calculate all demographic changes
-dem_U[]   <- n_xU[i] + round(n_Ui[i] * r_age * dt_week) - n_Ux[i]
-dem_A[, ] <- round(n_Ai[i, j] * r_age * dt_week) - n_Ax[i, j]
-dem_E[, ] <- round(n_Ei[i, j] * r_age * dt_week) - n_Ex[i, j]
-dem_S[, ] <- round(n_Si[i, j] * r_age * dt_week) - n_Sx[i, j]
-dem_P[, ] <- round(n_Pi[i, j] * r_age * dt_week) - n_Px[i, j]
-dem_F[, ] <- round(n_Fi[i, j] * r_age * dt_week) - n_Fx[i, j]
-dem_R[, ] <- round(n_Ri[i, j] * r_age * dt_week) - n_Rx[i, j]
+## Calculate all demographic changes; births have never been infected, so
+## enter the first exposure class
+dem_U[, ] <- (if (j == 1) n_xU[i] else 0) +
+  round(n_Ui[i, j] * r_age * dt_week) - n_Ux[i, j]
+dem_A[, , ] <- round(n_Ai[i, j, k] * r_age * dt_week) - n_Ax[i, j, k]
+dem_E[, , ] <- round(n_Ei[i, j, k] * r_age * dt_week) - n_Ex[i, j, k]
+dem_S[, , ] <- round(n_Si[i, j, k] * r_age * dt_week) - n_Sx[i, j, k]
+dem_P[, , ] <- round(n_Pi[i, j, k] * r_age * dt_week) - n_Px[i, j, k]
+dem_F[, , ] <- round(n_Fi[i, j, k] * r_age * dt_week) - n_Fx[i, j, k]
+dem_R[, , ] <- round(n_Ri[i, j, k] * r_age * dt_week) - n_Rx[i, j, k]
 
 ## Draws from binomial distributions for numbers leaving each compartment
 ## all demographic transitions are done first
-n_U[] <- Binomial(U[i] + dem_U[i], 1 - exp(-r_U[i] * dt_week))
-n_A[, ] <- Binomial(A[i, j] + dem_A[i, j], 1 - exp(-r_A[i] * dt))
-n_E[, ] <- Binomial(E[i, j] + dem_E[i, j], 1 - exp(-r_E[i] * dt))
-n_S[, ] <- Binomial(S[i, j] + dem_S[i, j], 1 - exp(-r_S[i] * dt))
-n_P[, ] <- Binomial(P[i, j] + dem_P[i, j], 1 - exp(-r_P[i] * dt))
-n_F[, ] <- Binomial(F[i, j] + dem_F[i, j], 1 - exp(-r_F[i] * dt))
-n_R[, ] <- Binomial(R[i, j] + dem_R[i, j], 1 - exp(-r_R[i] * dt))
+n_U[, ] <- Binomial(U[i, j] + dem_U[i, j], 1 - exp(-r_U[i, j] * dt_week))
+n_A[, , ] <- Binomial(A[i, j, k] + dem_A[i, j, k], 1 - exp(-r_A[i] * dt))
+n_E[, , ] <- Binomial(E[i, j, k] + dem_E[i, j, k], 1 - exp(-r_E[i] * dt))
+n_S[, , ] <- Binomial(S[i, j, k] + dem_S[i, j, k], 1 - exp(-r_S[i] * dt))
+n_P[, , ] <- Binomial(P[i, j, k] + dem_P[i, j, k], 1 - exp(-r_P[i] * dt))
+n_F[, , ] <- Binomial(F[i, j, k] + dem_F[i, j, k], 1 - exp(-r_F[i] * dt))
+n_R[, , ] <- Binomial(R[i, j, k] + dem_R[i, j, k], p_leave_R)
 
 # Number developing iGAS, applies to whole population
 n_I[] <- Binomial(N[i] + dem_N[i], 1 - exp(-r_I[i] * dt_week))
 
-## Draw the numbers of transitions between compartments
-n_UE[] <- Binomial(n_U[i], p_S)
-n_UA[] <- n_U[i] - n_UE[i]
-n_AR[] <- Binomial(n_A[i, k_A], p_R)
-n_AU[] <- n_A[i, k_A] - n_AR[i]
-n_EP[] <- Binomial(n_E[i, k_E], p_F)
-n_ES[] <- n_E[i, k_E] - n_EP[i]
-n_SR[] <- n_S[i, k_S]
-n_PF[] <- n_P[i, k_P]
-n_FR[] <- n_F[i, k_F]
-n_RU[] <- n_R[i, k_R]
+## Draw the numbers of transitions between compartments. The probability
+## that an infection is symptomatic depends on the exposure class.
+n_UE[, ] <- Binomial(n_U[i, j], p_S * rel_symptoms[j])
+n_UA[, ] <- n_U[i, j] - n_UE[i, j]
+n_AR[, ] <- Binomial(n_A[i, j, k_A], p_R)
+n_AU[, ] <- n_A[i, j, k_A] - n_AR[i, j]
+n_EP[, ] <- Binomial(n_E[i, j, k_E], p_F)
+n_ES[, ] <- n_E[i, j, k_E] - n_EP[i, j]
+n_SR[, ] <- n_S[i, j, k_S]
+n_PF[, ] <- n_P[i, j, k_P]
+n_FR[, ] <- n_F[i, j, k_F]
+n_RU[, ] <- n_R[i, j, k_R]
 
-## GAS transitions
-gas_U[]   <- n_AU[i] + n_RU[i] - n_U[i]
-gas_E[, ] <- (if (j == 1) n_UE[i] else n_E[i, j - 1]) - n_E[i, j]
-gas_A[, ] <- (if (j == 1) n_UA[i] else n_A[i, j - 1]) - n_A[i, j]
-gas_S[, ] <- (if (j == 1) n_ES[i] else n_S[i, j - 1]) - n_S[i, j]
-gas_P[, ] <- (if (j == 1) n_EP[i] else n_P[i, j - 1]) - n_P[i, j]
-gas_F[, ] <- (if (j == 1) n_PF[i] else n_F[i, j - 1]) - n_F[i, j]
-gas_R[, ] <- (if (j == 1) n_AR[i] + n_SR[i] + n_FR[i]
-              else n_R[i, j - 1]) - n_R[i, j]
+## Those whose infection ends with complete immunity enter R, unless it has
+## no duration, in which case they return to U at once
+use_R <- if (delta_R > 0) 1 else 0
+n_xR[, ] <- n_AR[i, j] + n_SR[i, j] + n_FR[i, j]
+## Everybody returning to U, by the exposure class they were infected in
+n_return[, ] <- n_AU[i, j] + n_RU[i, j] + (1 - use_R) * n_xR[i, j]
+
+## GAS transitions. Those returning to U move up one exposure class, except
+## from the last class, which they stay in.
+gas_U[, ] <- (if (j > 1) n_return[i, j - 1] else 0) +
+  (if (j == n_class) n_return[i, j] else 0) - n_U[i, j]
+gas_E[, , ] <- (if (k == 1) n_UE[i, j] else n_E[i, j, k - 1]) - n_E[i, j, k]
+gas_A[, , ] <- (if (k == 1) n_UA[i, j] else n_A[i, j, k - 1]) - n_A[i, j, k]
+gas_S[, , ] <- (if (k == 1) n_ES[i, j] else n_S[i, j, k - 1]) - n_S[i, j, k]
+gas_P[, , ] <- (if (k == 1) n_EP[i, j] else n_P[i, j, k - 1]) - n_P[i, j, k]
+gas_F[, , ] <- (if (k == 1) n_PF[i, j] else n_F[i, j, k - 1]) - n_F[i, j, k]
+gas_R[, , ] <- (if (k == 1) use_R * n_xR[i, j]
+                else n_R[i, j, k - 1]) - n_R[i, j, k]
 
 ## Initial states:
-initial(U[]) <- U0[i]
-initial(A[, ]) <- A0[i, j]
-initial(E[, ]) <- E0[i, j]
-initial(S[, ]) <- S0[i, j]
-initial(P[, ]) <- P0[i, j]
-initial(F[, ]) <- F0[i, j]
-initial(R[, ]) <- R0[i, j]
-initial(N[]) <- U0[i] + sum(A0[i, ]) + sum(E0[i, ]) + sum(S0[i, ]) +
-  sum(P0[i, ]) + sum(F0[i, ]) + sum(R0[i, ])
-initial(prev_A[]) <- sum(A0[i, ]) /
-  (U0[i] + sum(A0[i, ]) + sum(E0[i, ]) + sum(S0[i, ]) + sum(P0[i, ]) +
-     sum(F0[i, ]) + sum(R0[i, ]))
-initial(prev_R[]) <- sum(R0[i, ]) /
-  (U0[i] + sum(A0[i, ]) + sum(E0[i, ]) + sum(S0[i, ]) + sum(P0[i, ]) +
-     sum(F0[i, ]) + sum(R0[i, ]))
+initial(U[, ]) <- U0[i, j]
+initial(A[, , ]) <- A0[i, j, k]
+initial(E[, , ]) <- E0[i, j, k]
+initial(S[, , ]) <- S0[i, j, k]
+initial(P[, , ]) <- P0[i, j, k]
+initial(F[, , ]) <- F0[i, j, k]
+initial(R[, , ]) <- R0[i, j, k]
+N0_class[, ] <- U0[i, j] + sum(A0[i, j, ]) + sum(E0[i, j, ]) +
+  sum(S0[i, j, ]) + sum(P0[i, j, ]) + sum(F0[i, j, ]) + sum(R0[i, j, ])
+N0_group[] <- sum(N0_class[i, ])
+initial(N[]) <- N0_group[i]
+initial(prev_A[]) <- sum(A0[i, , ]) / N0_group[i]
+initial(prev_R[]) <- sum(R0[i, , ]) / N0_group[i]
+initial(prev_class[, ]) <- N0_class[i, j] / N0_group[i]
 
 initial(gas_pharyngitis_inc_by_group[], zero_every = 7) <- 0
 initial(scarlet_fever_inc_by_group[], zero_every = 7) <- 0
@@ -342,90 +388,44 @@ dim(foi)   <- n_group
 dim(omega) <- n_group
 dim(phi_S) <- n_group
 
-dim(U)  <- n_group
-dim(A)  <- c(n_group, k_A)
-dim(E)  <- c(n_group, k_E)
-dim(S)  <- c(n_group, k_S)
-dim(P)  <- c(n_group, k_P)
-dim(F)  <- c(n_group, k_F)
-dim(R)  <- c(n_group, k_R)
-dim(N)  <- n_group
+dim(U, U0) <- c(n_group, n_class)
+dim(A, A0) <- c(n_group, n_class, k_A)
+dim(E, E0) <- c(n_group, n_class, k_E)
+dim(S, S0) <- c(n_group, n_class, k_S)
+dim(P, P0) <- c(n_group, n_class, k_P)
+dim(F, F0) <- c(n_group, n_class, k_F)
+dim(R, R0) <- c(n_group, n_class, k_R)
+dim(N, N0_group) <- n_group
+dim(N0_class) <- c(n_group, n_class)
 
 dim(prev_A) <- n_group
 dim(prev_R) <- n_group
+dim(prev_class) <- c(n_group, n_class)
 
-dim(U0)  <- n_group
-dim(A0)  <- c(n_group, k_A)
-dim(E0)  <- c(n_group, k_E)
-dim(S0)  <- c(n_group, k_S)
-dim(P0)  <- c(n_group, k_P)
-dim(F0)  <- c(n_group, k_F)
-dim(R0)  <- c(n_group, k_R)
-
-dim(r_U) <- n_group
+dim(r_U) <- c(n_group, n_class)
 dim(r_A) <- n_group
 dim(r_E) <- n_group
 dim(r_S) <- n_group
 dim(r_P) <- n_group
 dim(r_F) <- n_group
-dim(r_R) <- n_group
 dim(r_I) <- n_group
 
 dim(n_xU) <- n_group
 
-dim(n_U) <- n_group
-dim(n_A) <- c(n_group, k_A)
-dim(n_E) <- c(n_group, k_E)
-dim(n_S) <- c(n_group, k_S)
-dim(n_P) <- c(n_group, k_P)
-dim(n_F) <- c(n_group, k_F)
-dim(n_R) <- c(n_group, k_R)
+dim(n_U, n_Ux, n_Ui, dem_U, gas_U) <- c(n_group, n_class)
+dim(n_A, n_Ax, n_Ai, dem_A, gas_A) <- c(n_group, n_class, k_A)
+dim(n_E, n_Ex, n_Ei, dem_E, gas_E) <- c(n_group, n_class, k_E)
+dim(n_S, n_Sx, n_Si, dem_S, gas_S) <- c(n_group, n_class, k_S)
+dim(n_P, n_Px, n_Pi, dem_P, gas_P) <- c(n_group, n_class, k_P)
+dim(n_F, n_Fx, n_Fi, dem_F, gas_F) <- c(n_group, n_class, k_F)
+dim(n_R, n_Rx, n_Ri, dem_R, gas_R) <- c(n_group, n_class, k_R)
 dim(n_I) <- n_group
-
-dim(n_Ux) <- n_group
-dim(n_Ax) <- c(n_group, k_A)
-dim(n_Ex) <- c(n_group, k_E)
-dim(n_Sx) <- c(n_group, k_S)
-dim(n_Px) <- c(n_group, k_P)
-dim(n_Fx) <- c(n_group, k_F)
-dim(n_Rx) <- c(n_group, k_R)
 dim(n_Nx) <- n_group
-
-dim(n_Ui) <- n_group
-dim(n_Ai) <- c(n_group, k_A)
-dim(n_Ei) <- c(n_group, k_E)
-dim(n_Si) <- c(n_group, k_S)
-dim(n_Pi) <- c(n_group, k_P)
-dim(n_Fi) <- c(n_group, k_F)
-dim(n_Ri) <- c(n_group, k_R)
-
-dim(dem_U) <- n_group
-dim(dem_A) <- c(n_group, k_A)
-dim(dem_E) <- c(n_group, k_E)
-dim(dem_S) <- c(n_group, k_S)
-dim(dem_P) <- c(n_group, k_P)
-dim(dem_F) <- c(n_group, k_F)
-dim(dem_R) <- c(n_group, k_R)
 dim(dem_N) <- n_group
 
-dim(gas_U) <- n_group
-dim(gas_A) <- c(n_group, k_A)
-dim(gas_E) <- c(n_group, k_E)
-dim(gas_S) <- c(n_group, k_S)
-dim(gas_P) <- c(n_group, k_P)
-dim(gas_F) <- c(n_group, k_F)
-dim(gas_R) <- c(n_group, k_R)
-
-dim(n_UE) <- n_group
-dim(n_UA) <- n_group
-dim(n_AR) <- n_group
-dim(n_AU) <- n_group
-dim(n_EP) <- n_group
-dim(n_ES) <- n_group
-dim(n_SR) <- n_group
-dim(n_PF) <- n_group
-dim(n_FR) <- n_group
-dim(n_RU) <- n_group
+dim(n_UE, n_UA, n_AR, n_AU, n_EP, n_ES, n_SR, n_PF, n_FR, n_RU) <-
+  c(n_group, n_class)
+dim(n_xR, n_return) <- c(n_group, n_class)
 
 dim(w) <- n_group
 dim(gas_pharyngitis_inc_by_group) <- n_group
@@ -476,14 +476,82 @@ obs_daily_scarlet_fever_rate_65_74 ~
 obs_daily_scarlet_fever_rate_75 ~
   Normal(daily_scarlet_fever_rate_75, k_gp)
 
-## GP consultation rates for pharyngitis (all causes). The observed rate is
-## scaled by the etiologic fraction and compared with the modelled rate of GAS
-## pharyngitis, i.e. obs * etiologic_fraction ~ Normal(modelled, k_gp); this is
-## written in terms of the observation as odin requires data on the left.
+## GP consultations for scarlet fever, as weekly counts. This is an alternative
+## to the comparison of rates above, for use where the population covered by
+## the surveillance system is known: gp_exposure is the number of person-days
+## (in units of 100,000) that the observed count was drawn from, so that the
+## expected count is the modelled daily rate multiplied by the exposure.
+## Counts suit streams with few consultations (and many zeros) better than
+## a normal distribution on the rate.
+k_gp_sf <- parameter(1) # overdispersion of GP scarlet fever consultations
+## Rate (per 100,000 per day) of consultations coded as scarlet fever that do
+## not arise from the modelled infections (e.g. miscoding), so that the odd
+## consultation in a group with no modelled cases that week is not impossible
+gp_sf_background <- parameter(0)
+obs_scarlet_fever_consultations <- data()
+gp_exposure <- data()
+noise_scarlet_fever_consultations <- Exponential(rate = exp_noise)
+obs_scarlet_fever_consultations ~ NegativeBinomial(
+  size = 1 / k_gp_sf,
+  mu = (daily_scarlet_fever_rate + gp_sf_background) * gp_exposure +
+    noise_scarlet_fever_consultations)
+obs_scarlet_fever_consultations_04 <- data()
+gp_exposure_04 <- data()
+noise_scarlet_fever_consultations_04 <- Exponential(rate = exp_noise)
+obs_scarlet_fever_consultations_04 ~ NegativeBinomial(
+  size = 1 / k_gp_sf,
+  mu = (daily_scarlet_fever_rate_04 + gp_sf_background) * gp_exposure_04 +
+    noise_scarlet_fever_consultations_04)
+obs_scarlet_fever_consultations_05_14 <- data()
+gp_exposure_05_14 <- data()
+noise_scarlet_fever_consultations_05_14 <- Exponential(rate = exp_noise)
+obs_scarlet_fever_consultations_05_14 ~ NegativeBinomial(
+  size = 1 / k_gp_sf,
+  mu = (daily_scarlet_fever_rate_05_14 + gp_sf_background) * gp_exposure_05_14 +
+    noise_scarlet_fever_consultations_05_14)
+obs_scarlet_fever_consultations_15_44 <- data()
+gp_exposure_15_44 <- data()
+noise_scarlet_fever_consultations_15_44 <- Exponential(rate = exp_noise)
+obs_scarlet_fever_consultations_15_44 ~ NegativeBinomial(
+  size = 1 / k_gp_sf,
+  mu = (daily_scarlet_fever_rate_15_44 + gp_sf_background) * gp_exposure_15_44 +
+    noise_scarlet_fever_consultations_15_44)
+obs_scarlet_fever_consultations_45_64 <- data()
+gp_exposure_45_64 <- data()
+noise_scarlet_fever_consultations_45_64 <- Exponential(rate = exp_noise)
+obs_scarlet_fever_consultations_45_64 ~ NegativeBinomial(
+  size = 1 / k_gp_sf,
+  mu = (daily_scarlet_fever_rate_45_64 + gp_sf_background) * gp_exposure_45_64 +
+    noise_scarlet_fever_consultations_45_64)
+obs_scarlet_fever_consultations_65_74 <- data()
+gp_exposure_65_74 <- data()
+noise_scarlet_fever_consultations_65_74 <- Exponential(rate = exp_noise)
+obs_scarlet_fever_consultations_65_74 ~ NegativeBinomial(
+  size = 1 / k_gp_sf,
+  mu = (daily_scarlet_fever_rate_65_74 + gp_sf_background) * gp_exposure_65_74 +
+    noise_scarlet_fever_consultations_65_74)
+obs_scarlet_fever_consultations_75 <- data()
+gp_exposure_75 <- data()
+noise_scarlet_fever_consultations_75 <- Exponential(rate = exp_noise)
+obs_scarlet_fever_consultations_75 ~ NegativeBinomial(
+  size = 1 / k_gp_sf,
+  mu = (daily_scarlet_fever_rate_75 + gp_sf_background) * gp_exposure_75 +
+    noise_scarlet_fever_consultations_75)
+
+## GP consultation rates for pharyngitis (all causes). The modelled rate of
+## GAS pharyngitis is a fraction (the etiologic fraction) of all pharyngitis,
+## so the modelled rate of all pharyngitis is the GAS rate divided by that
+## fraction. The standard deviation is scaled in the same way, so that k_gp is
+## the standard deviation on the scale of GAS pharyngitis: this is the
+## density of obs * etiologic_fraction ~ Normal(modelled GAS rate, k_gp)
+## expressed as a density of the observation, which differs from it by a
+## factor of the etiologic fraction. Without that factor the likelihood
+## increases without limit as the fraction, the modelled rate and k_gp all
+## approach zero.
 obs_daily_pharyngitis_rate <- data()
 obs_daily_pharyngitis_rate ~ Normal(
-  obs_daily_pharyngitis_rate + daily_gas_pharyngitis_rate -
-    obs_daily_pharyngitis_rate * etiologic_fraction, k_gp)
+  daily_gas_pharyngitis_rate / etiologic_fraction,
+  k_gp / etiologic_fraction)
 obs_daily_pharyngitis_rate_04 <- data()
 obs_daily_pharyngitis_rate_05_14 <- data()
 obs_daily_pharyngitis_rate_15_44 <- data()
@@ -491,20 +559,20 @@ obs_daily_pharyngitis_rate_45_64 <- data()
 obs_daily_pharyngitis_rate_65_74 <- data()
 obs_daily_pharyngitis_rate_75 <- data()
 obs_daily_pharyngitis_rate_04 ~ Normal(
-  obs_daily_pharyngitis_rate_04 + daily_gas_pharyngitis_rate_04 -
-    obs_daily_pharyngitis_rate_04 * etiologic_fraction_04, k_gp)
+  daily_gas_pharyngitis_rate_04 / etiologic_fraction_04,
+  k_gp / etiologic_fraction_04)
 obs_daily_pharyngitis_rate_05_14 ~ Normal(
-  obs_daily_pharyngitis_rate_05_14 + daily_gas_pharyngitis_rate_05_14 -
-    obs_daily_pharyngitis_rate_05_14 * etiologic_fraction_05_14, k_gp)
+  daily_gas_pharyngitis_rate_05_14 / etiologic_fraction_05_14,
+  k_gp / etiologic_fraction_05_14)
 obs_daily_pharyngitis_rate_15_44 ~ Normal(
-  obs_daily_pharyngitis_rate_15_44 + daily_gas_pharyngitis_rate_15_44 -
-    obs_daily_pharyngitis_rate_15_44 * etiologic_fraction_15_44, k_gp)
+  daily_gas_pharyngitis_rate_15_44 / etiologic_fraction_15_44,
+  k_gp / etiologic_fraction_15_44)
 obs_daily_pharyngitis_rate_45_64 ~ Normal(
-  obs_daily_pharyngitis_rate_45_64 + daily_gas_pharyngitis_rate_45_64 -
-    obs_daily_pharyngitis_rate_45_64 * etiologic_fraction_45_64, k_gp)
+  daily_gas_pharyngitis_rate_45_64 / etiologic_fraction_45_64,
+  k_gp / etiologic_fraction_45_64)
 obs_daily_pharyngitis_rate_65_74 ~ Normal(
-  obs_daily_pharyngitis_rate_65_74 + daily_gas_pharyngitis_rate_65_74 -
-    obs_daily_pharyngitis_rate_65_74 * etiologic_fraction_65_74, k_gp)
+  daily_gas_pharyngitis_rate_65_74 / etiologic_fraction_65_74,
+  k_gp / etiologic_fraction_65_74)
 obs_daily_pharyngitis_rate_75 ~ Normal(
-  obs_daily_pharyngitis_rate_75 + daily_gas_pharyngitis_rate_75 -
-    obs_daily_pharyngitis_rate_75 * etiologic_fraction_75, k_gp)
+  daily_gas_pharyngitis_rate_75 / etiologic_fraction_75,
+  k_gp / etiologic_fraction_75)

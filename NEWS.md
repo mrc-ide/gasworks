@@ -1,3 +1,17 @@
+# gasworks 0.5.0
+
+* Immunity can be partial, and build with exposure. The population is divided into `n_class` exposure classes by the number of infections each person has completed (the last class is absorbing). Each completed infection, with or without symptoms, multiplies susceptibility to infection by `eta_U` and the probability that an infection is symptomatic by `eta_S`; the effect of each class can instead be given as `rel_susceptibility` and `rel_symptoms`. With one class, the default, the model is unchanged.
+* The period of complete immunity after infection (`R`) is now optional: with a duration `delta_R` of zero, the new default, there is none. `delta_R`, `p_R` and `prev_R` (or its spline coefficients in the age-structured model) need not be given.
+* The initial states have a dimension for the exposure class: `U0` is a matrix (age group x class), and `A0`, `E0`, `S0`, `P0`, `F0` and `R0` are arrays (age group x class x stage). New function `initial_exposure()` gives the initial distribution of each age group between the classes, derived from the initial prevalence of carriage and the transmission parameters.
+* The model can be started before day zero, to let it settle before the period of interest: `hydrogen_filter()`, `helium_filter()` and `model_simulate()` gain an argument `burnin`, the number of days (a whole number of weeks) of burn-in. The starting position then applies at the start of the burn-in. Births and the probability of reporting are held at their first values until day zero.
+* With more than one exposure class, the initial prevalence of carriage `prev_A` is now its mean over the year (as `initial_exposure()` requires), and the number of carriers at the start is adjusted to the point of the season, so that the model starts on its seasonal cycle. New function `seasonal_carriage()` gives the adjustment. With a single class `prev_A` remains the prevalence at the start; `prev_A_mean` changes either.
+* New model output `prev_class`, the proportion of each age group in each exposure class, which is included in `helium_saved_states()`.
+
+# gasworks 0.4.1
+
+* GP scarlet fever consultations can be fitted as weekly counts, given the exposure (covered person-days) they come from, with a negative binomial distribution: data `scarlet_fever_consultations[_<group>]` and `gp_exposure[_<group>]`, overdispersion `k_gp_sf`, and an optional background rate `gp_sf_background`. Counts are used wherever they are supplied; the comparison of rates is unchanged.
+* The likelihood of the GP pharyngitis rates is now a density of the observed rate: observed ~ Normal(modelled GAS rate / etiologic fraction, `k_gp` / etiologic fraction). This multiplies the previous likelihood by the etiologic fraction for each observation; without that factor the likelihood was unbounded as the fraction, the modelled rate and `k_gp` approached zero.
+
 # gasworks 0.4.0
 
 * Port the model to `odin2` and `dust2`, and the fitting functions to `monty`, replacing `odin.dust`, `dust` and `mcstate`. In deterministic mode the model reproduces the trajectories and likelihood of version 0.3.6.

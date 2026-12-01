@@ -60,7 +60,7 @@ helium_saved_states <- function() {
     paste0("etiologic_fraction_", groups),
     paste0("daily_gas_pharyngitis_rate_", groups),
     paste0("daily_scarlet_fever_rate_", groups),
-    "prev_R", "prev_A", "N", "births_inc", "net_leavers_inc",
+    "prev_R", "prev_A", "prev_class", "N", "births_inc", "net_leavers_inc",
     "infections_inc", "gas_pharyngitis_inc", "scarlet_fever_inc",
     "daily_scarlet_fever_rate")
 }
@@ -106,13 +106,15 @@ helium_compare <- function(state, observed, pars) {
   if (all(is.na(obs_pharyngitis_rate))) {
     ## where age-disaggregation is not avaliable, use total rate
     phi_S <- state["etiologic_fraction", ]
-    ll_pharyngitis <- ll_norm(observed$daily_pharyngitis_rate * phi_S,
-                              state["daily_gas_pharyngitis_rate", ], pars$k_gp)
+    ll_pharyngitis <- ll_pharyngitis(observed$daily_pharyngitis_rate,
+                                     state["daily_gas_pharyngitis_rate", ],
+                                     phi_S, pars$k_gp)
   } else {
 
     phi_S <- state[sprintf("etiologic_fraction_%s", age_groups), ]
-    ll_pharyngitis <- colSums(ll_norm(obs_pharyngitis_rate * phi_S,
-                                      model_gas_pharyngitis_rate, pars$k_gp))
+    ll_pharyngitis <- colSums(ll_pharyngitis(obs_pharyngitis_rate,
+                                             model_gas_pharyngitis_rate,
+                                             phi_S, pars$k_gp))
   }
 
   # if q_F is time-varying then need to do this in odin
@@ -125,7 +127,8 @@ helium_compare <- function(state, observed, pars) {
   ll_igas <- ll_nbinom(observed$igas_inc, state["igas_inc", ],
                        pars$k_hpr, pars$exp_noise)
 
-  ll <- ll_pharyngitis + ll_sf_rate + ll_sf_cases + ll_igas
+  ll <- ll_pharyngitis + ll_sf_rate + ll_sf_cases + ll_igas +
+    ll_consultations(state, observed, pars, paste0("_", age_groups))
   ll
 }
 
@@ -140,7 +143,8 @@ helium_compare <- function(state, observed, pars) {
 ##' age are available.
 ##' @export
 helium_prepare_data <- function(data) {
-  ret <- prepare_data(data, helium_fitted_states())
+  ret <- prepare_data(data, helium_fitted_states(),
+               paste0("_", ukhsa_age_group_names()))
   ## where age-disaggregation is not available, use total rate
   nms <- sprintf("obs_daily_pharyngitis_rate_%s", ukhsa_age_group_names())
   by_age <- rowSums(!is.na(ret[nms])) > 0
@@ -157,9 +161,9 @@ helium_prepare_data <- function(data) {
 ##' [helium_constant_likelihood()].
 ##' @export
 helium_filter <- function(data, n_particles, n_threads = 1, seed = NULL,
-                          deterministic = FALSE) {
+                          deterministic = FALSE, burnin = 0) {
   data <- helium_prepare_data(data)
-  create_filter(data, n_particles, n_threads, seed, deterministic)
+  create_filter(data, n_particles, n_threads, seed, deterministic, burnin)
 }
 
 ##' @title Likelihood of time-invariant data for the helium model
@@ -232,11 +236,14 @@ helium_create_transform <- function(demographic_pars) {
     groups <- helium_age_groups()
     pars$n_group <- groups$n_group
 
-    # calculate age splines using gamma method
+    # calculate age splines using gamma method; the initial prevalence of
+    # complete immunity is optional, and is zero if it has no coefficients
     nms <- c("phi_S", "prev_A", "prev_R")
     coefs <- helium_get_spline_coefficients(nms, pars)
-    pars[nms] <- lapply(coefs, mean_age_spline, age_start = groups$age_start,
-                        age_end = groups$age_end - 1, spline = age_spline_gamma)
+    coefs <- coefs[lengths(coefs) > 0]
+    pars[names(coefs)] <-
+      lapply(coefs, mean_age_spline, age_start = groups$age_start,
+             age_end = groups$age_end - 1, spline = age_spline_gamma)
 
     ## time-varying rate of reporting SF
     pars$q_F <- reporting_probability(pars$q_F_2014, pars$q_F_2020)
