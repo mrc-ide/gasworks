@@ -384,7 +384,7 @@ test_that("the age-structured model runs for years with classes", {
   gas_pars$eta_U <- 0.8
   gas_pars$eta_S <- 0.6
   pars <- transform(gas_pars)
-  pars$r_age <- 1 / (5 * 52)
+  pars$r_age[] <- 1 / (5 * 52)
   times <- seq(0, 3 * 364, by = 28)
   y <- simulate_unpacked(pars, times, n_particles = 2)
 
@@ -393,7 +393,8 @@ test_that("the age-structured model runs for years with classes", {
     expect_true(all(y[[nm]] >= 0), label = nm)
   }
   expect_equal(apply(people_by_class(y), c(1, 3, 4), sum), y$N)
-  expect_true(all(y$daily_gas_pharyngitis_rate_04[, -1] > 0))
+  expect_true(all(y$daily_gas_pharyngitis_rate_00[, -1] > 0))
+  expect_true(all(y$daily_gas_pharyngitis_rate_01_04[, -1] > 0))
   expect_true(all(y$daily_gas_pharyngitis_rate_75[, -1] > 0))
   expect_true(all(y$igas_inc[, -1] > 0))
 })
@@ -909,7 +910,7 @@ test_that("initial_exposure solves its equations", {
                        p_f * (pars$delta_P + pars$delta_F) +
                        pars$delta_R) +
                   (1 - q) * (pars$delta_A + pars$p_R * pars$delta_R)) / 7
-    turnover <- c(pars$alpha, pars$r_age * pars$N0[-4]) / pars$N0
+    turnover <- c(pars$alpha, pars$r_age[-4] * pars$N0[-4]) / pars$N0
     arrivals <- rbind(c(1, 0, 0, 0), p[-4, ])
     for (i in 1:4) {
       progression <- c(1 / (1 / (foi[[i]] * s[-4]) + episode[-4]), 0)

@@ -4,21 +4,38 @@
 ##' @return A list of named model parameters
 ##' @export
 helium_age_groups <- function() {
-  age <- c(seq(0, 75, 5), 100)
+  ## under 1, 1-4, then bands of five years to 75 and over
+  age <- c(0, 1, seq(5, 75, 5), 100)
 
   # map to UKHSA age groupings
   idx <- list(
-    "04"    = 1,     #[0,5)
-    "05_14" = 2:3,   #[5,10), [10,15)
-    "15_44" = 4:9,   #[15,20), [20,25), [25,30), [30,35), [35,40), [40,45)
-    "45_64" = 10:13, #[45,50), [50,55), [55,60), [60,65)
-    "65_74" = 14:15, #[65,70), [70,75)
-    "75"    = 16)    #[75)
+    "00"    = 1,     #[0,1)
+    "01_04" = 2,     #[1,5)
+    "05_14" = 3:4,   #[5,10), [10,15)
+    "15_44" = 5:10,  #[15,20), [20,25), [25,30), [30,35), [35,40), [40,45)
+    "45_64" = 11:14, #[45,50), [50,55), [55,60), [60,65)
+    "65_74" = 15:16, #[65,70), [70,75)
+    "75"    = 17)    #[75)
 
   list(age_start = age[-length(age)],
        age_end = age[-1],
        n_group = length(age) - 1,
        idx_ukhsa = idx)
+}
+
+## Membership of the UKHSA age bands, as the model parameter `ukhsa_band`: a
+## matrix with a row for each band and a column for each age group of the
+## model, 1 where the group is in the band. All zero unless the model has
+## the age groups of helium_age_groups().
+helium_ukhsa_band <- function(n_group) {
+  groups <- helium_age_groups()
+  ret <- matrix(0, length(groups$idx_ukhsa), n_group)
+  if (n_group == groups$n_group) {
+    for (b in seq_along(groups$idx_ukhsa)) {
+      ret[b, groups$idx_ukhsa[[b]]] <- 1
+    }
+  }
+  ret
 }
 
 example_helium_parameters <- function() {
@@ -74,10 +91,12 @@ helium_saved_states <- function() {
 ##' states in [helium_saved_states()].
 ##' @param observed Observed data. This will be a list with elements:
 ##' `scarlet_fever_cases`, `igas_inc`, `daily_pharyngitis_rate`,
-##' `daily_pharyngitis_rate_04`, `daily_pharyngitis_rate_05_14`,
+##' `daily_pharyngitis_rate_00`, `daily_pharyngitis_rate_01_04`,
+##' `daily_pharyngitis_rate_05_14`,
 ##' `daily_pharyngitis_rate_15_44`, `daily_pharyngitis_rate_45_64`,
 ##' `daily_pharyngitis_rate_65_74`, `daily_pharyngitis_rate_75`,
-##' `daily_scarlet_fever_rate_04`, `daily_scarlet_fever_rate_05_14`,
+##' `daily_scarlet_fever_rate_00`, `daily_scarlet_fever_rate_01_04`,
+##' `daily_scarlet_fever_rate_05_14`,
 ##' `daily_scarlet_fever_rate_15_44`, `daily_scarlet_fever_rate_45_64`,
 ##' `daily_scarlet_fever_rate_65_74`, `daily_scarlet_fever_rate_75`
 ##' @param pars A list of parameters, as created by [model_parameters()]

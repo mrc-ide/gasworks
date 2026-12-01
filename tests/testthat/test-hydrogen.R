@@ -82,7 +82,7 @@ test_that("hydrogen_prepare_data", {
                      daily_scarlet_fever_rate = 1:6,
                      scarlet_fever_cases = 100:105,
                      igas_inc = 90:95,
-                     daily_scarlet_fever_rate_04 = 6:11)
+                     daily_scarlet_fever_rate_01_04 = 6:11)
   x <- hydrogen_prepare_data(data)
   expect_s3_class(x, "dust_filter_data")
   expect_equal(x$time, data$model_week * 7)
@@ -193,7 +193,7 @@ test_that("transforms do not depend on the calling environment", {
   expect_identical(transform(gas_pars), expected)
   expect_mapequal(packer$unpack(unlist(gas_pars)), expected)
 
-  dem_pars <- demographic_parameters(16)
+  dem_pars <- demographic_parameters(helium_age_groups()$n_group)
   gas_pars <- example_helium_parameters()
   gas_pars$q_F <- NULL
   transform <- helium_create_transform(dem_pars)

@@ -15,6 +15,7 @@ check_gas_parameters <- function(pars, n_group = 1) {
   pars$gamma_school <- pars$gamma_school %||% matrix(0, n_group, n_group)
   pars$school_open <- pars$school_open %||% 1
   pars$kappa_school <- pars$kappa_school %||% 0
+  pars$ukhsa_band <- pars$ukhsa_band %||% helium_ukhsa_band(n_group)
   no_igas <- no_igas_age_parameters(n_group)
   for (nm in names(no_igas)) {
     pars[[nm]] <- pars[[nm]] %||% no_igas[[nm]]
@@ -66,7 +67,8 @@ check_gas_parameters <- function(pars, n_group = 1) {
     if (!isTRUE(all.equal(unname(gamma), t(unname(gamma))))) {
       stop("'gamma' must be symmetric")
     }
-    assert_nonnegative(r_age, 1)
+    assert_nonnegative(r_age, n_group)
+    assert_dim(ukhsa_band, c(7, n_group))
     if (!is.matrix(omega) || nrow(omega) != n_group) {
       stop("'omega' must be a matrix with a row for each age group")
     }
@@ -196,6 +198,10 @@ model_parameters <- function(gas_pars, initial_pars = NULL,
   if (!is.matrix(pars$omega)) {
     pars$omega <- matrix(pars$omega, ncol = 1)
   }
+  ## the rate of ageing out of each age group; a single rate applies to all
+  if (length(pars$r_age) == 1) {
+    pars$r_age <- rep(pars$r_age, n_group)
+  }
 
   pars$exp_noise <- 1e6 # exponential noise parameter for observation dist
 
@@ -234,6 +240,9 @@ model_parameters <- function(gas_pars, initial_pars = NULL,
   ## the etiologic fraction is only needed for fitting to the rates of
   ## consultation for pharyngitis
   pars$phi_S <- pars$phi_S %||% rep(1, n_group)
+
+  ## the UKHSA age bands that each age group belongs to
+  pars$ukhsa_band <- pars$ukhsa_band %||% helium_ukhsa_band(n_group)
 
   ## school holidays; by default they have no effect on contact
   pars$gamma_school <- pars$gamma_school %||% matrix(0, n_group, n_group)

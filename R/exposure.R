@@ -85,7 +85,8 @@ initial_exposure <- function(pars) {
 
   ## Rate (per week) at which each age group is replenished: by births for
   ## the youngest, and by ageing from the group below for the others
-  inflow <- c(pars$alpha[[1]], pars$r_age * pars$N0[-n_group])
+  r_age <- rep_len(pars$r_age, n_group)
+  inflow <- c(pars$alpha[[1]], r_age[-n_group] * pars$N0[-n_group])
   turnover <- ifelse(pars$N0 > 0, inflow / pars$N0, 0)
 
   ## Symptomatic infection accompanying carriage in a steady state. An

@@ -18,7 +18,8 @@
 ##' @param alpha The number of births per week on each day from day zero,
 ##'   as passed to the [model]: the last value is used for any later days.
 ##' @param r_age The rate of ageing from each age group to the next, per
-##'   week.
+##'   week: a value for each age group (that for the last is not used), or
+##'   a single value for all.
 ##' @return A matrix with a row for each age group and a column for each day
 ##'   from day zero to the day before the last observation, to be passed to
 ##'   the [model] as `omega`. The model uses the last column for later
@@ -46,7 +47,10 @@ demographic_exit_rates <- function(population, time, alpha, r_age = 0) {
     stop("'population' must be positive")
   }
   assert_nonnegative(alpha)
-  assert_nonnegative(r_age, 1)
+  if (length(r_age) == 1) {
+    r_age <- rep(r_age, n_group)
+  }
+  assert_nonnegative(r_age, n_group)
 
   n_day <- time[[n_time]]
   ## all rates are per week, and the model takes steps of one day
@@ -72,7 +76,7 @@ demographic_exit_rates <- function(population, time, alpha, r_age = 0) {
   ## first, then those ageing out of the group before
   inflow <- births
   for (i in seq_len(n_group)) {
-    ageing_out <- if (i < n_group) ageing else 0
+    ageing_out <- if (i < n_group) ageing[[i]] else 0
     size <- numeric(n_day)
     x <- population[i, 1]
     for (j in seq_len(n_time - 1)) {
@@ -90,7 +94,7 @@ demographic_exit_rates <- function(population, time, alpha, r_age = 0) {
     }
     ## those ageing into the next group on each day leave this one in
     ## proportion to its size at the start of the day
-    inflow <- ageing * c(population[i, 1], size[-n_day])
+    inflow <- ageing[[i]] * c(population[i, 1], size[-n_day])
   }
   omega
 }

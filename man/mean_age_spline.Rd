@@ -7,9 +7,11 @@
 mean_age_spline(age_start, age_end, pars, spline)
 }
 \arguments{
-\item{age_start}{a vector denoting the start of each age bracket}
+\item{age_start}{a vector denoting the start of each age bracket, in
+whole years}
 
-\item{age_end}{a vector denoting the end of each age bracket}
+\item{age_end}{a vector denoting the end of each age bracket: the last
+age it includes, in whole years}
 
 \item{pars}{a vector of length three giving the coefficients for \code{spline}}
 
@@ -17,7 +19,10 @@ mean_age_spline(age_start, age_end, pars, spline)
 \code{age_spline_gamma_dist} or \code{age_spline_lognormal}}
 }
 \value{
-vector giving mean of spline output for ages within each bracket
+vector giving mean of spline output for ages within each
+bracket. The spline is evaluated at the middle of each year of age (so
+at 0.5 for those under one), since that is the mean age of people of
+that age in whole years.
 }
 \description{
 mean_age_spline

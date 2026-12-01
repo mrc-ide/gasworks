@@ -8,14 +8,14 @@ igas_data <- function(n_week = 12) {
   data
 }
 
-## Observations for two periods, each covering every age in the seven bands
+## Observations for two periods, each covering every age in the eight bands
 igas_observations <- function() {
-  bands <- data.frame(age_start = c(0, 5, 10, 15, 45, 65, 75),
-                      age_end = c(4, 9, 14, 44, 64, 74, 100))
+  bands <- data.frame(age_start = c(0, 1, 5, 10, 15, 45, 65, 75),
+                      age_end = c(0, 4, 9, 14, 44, 64, 74, 100))
   first <- cbind(start = model_date(7), end = model_date(34), bands,
-                 cases = c(30, 12, 4, 60, 61, 47, 77))
+                 cases = c(18, 12, 12, 4, 60, 61, 47, 77))
   second <- cbind(start = model_date(35), end = model_date(83), bands,
-                  cases = c(50.4, 20, 9.6, 100, 90, 80, 150))
+                  cases = c(30.4, 20, 20, 9.6, 100, 90, 80, 150))
   rbind(first, second)
 }
 
@@ -31,51 +31,67 @@ test_that("observations of invasive disease by age are prepared", {
   x <- helium_igas_by_age(data, obs)
   expect_s3_class(x, "helium_igas_by_age")
   p <- x$parameters
-  expect_setequal(names(p), setdiff(names(no_igas_age_parameters(16)),
+  expect_setequal(names(p), setdiff(names(no_igas_age_parameters(17)),
                                     "rel_igas"))
-  expect_equal(p$n_igas_age, 14)
+  expect_equal(p$n_igas_age, 16)
   expect_equal(p$igas_age_n_day, 84)
 
   ## cases are rounded, and each has the total of its period
-  expect_equal(x$data$cases, c(30, 12, 4, 60, 61, 47, 77,
-                               50, 20, 10, 100, 90, 80, 150))
-  expect_equal(x$data$total, rep(c(291, 500), each = 7))
+  expect_equal(x$data$cases, c(18, 12, 12, 4, 60, 61, 47, 77,
+                               30, 20, 20, 10, 100, 90, 80, 150))
+  expect_equal(x$data$total, rep(c(291, 500), each = 8))
   expect_equal(x$data[c("start", "end", "age_start", "age_end")],
                obs[c("start", "end", "age_start", "age_end")])
 
   ## the age groups of each observation
   bands <- unname(helium_igas_age_bands())
-  for (k in 1:14) {
-    expected <- rep(0, 16)
-    expected[bands[[(k - 1) %% 7 + 1]]] <- 1
+  for (k in 1:16) {
+    expected <- rep(0, 17)
+    expected[bands[[(k - 1) %% 8 + 1]]] <- 1
     expect_equal(p$igas_age_group[k, ], expected)
   }
   ## the days of each observation, counted from day zero
-  expect_equal(dim(p$igas_age_window), c(14, 84))
-  for (k in 1:7) {
+  expect_equal(dim(p$igas_age_window), c(16, 84))
+  for (k in 1:8) {
     expect_equal(which(p$igas_age_window[k, ] == 1), 8:35)
-    expect_equal(which(p$igas_age_window[k + 7, ] == 1), 36:84)
+    expect_equal(which(p$igas_age_window[k + 8, ] == 1), 36:84)
   }
 })
 
 test_that("the bands of age for invasive disease cover every age group", {
   bands <- helium_igas_age_bands()
   expect_equal(names(bands),
-               c("04", "05_09", "10_14", "15_44", "45_64", "65_74", "75"))
-  expect_equal(sort(unlist(bands, use.names = FALSE)), 1:16)
+               c("00", "01_04", "05_09", "10_14", "15_44", "45_64", "65_74",
+                 "75"))
+  expect_equal(sort(unlist(bands, use.names = FALSE)), 1:17)
+  ## and the age groups of each band are the ages that it is named after
+  groups <- helium_age_groups()
+  for (b in names(bands)) {
+    age <- as.numeric(strsplit(b, "_")[[1]])
+    expect_equal(min(groups$age_start[bands[[b]]]), age[[1]])
+    if (b != "75") {
+      expect_equal(max(groups$age_end[bands[[b]]]) - 1, age[[length(age)]])
+    }
+  }
 
   pars <- example_helium_parameters()
   expect_null(helium_rel_igas(pars))
   expect_equal(helium_rel_igas(c(pars, rel_igas_75 = 7, rel_igas_10_14 = 0.2)),
-               c(1, 1, 0.2, rep(1, 12), 7))
-  all <- setNames(as.list(1:7), paste0("rel_igas_", names(bands)))
+               c(1, 1, 1, 0.2, rep(1, 12), 7))
+  all <- setNames(as.list(1:8), paste0("rel_igas_", names(bands)))
   expect_equal(helium_rel_igas(c(pars, all)),
-               rep(1:7, lengths(bands)))
+               rep(1:8, lengths(bands)))
   ## through the transform
   transform <- helium_create_transform(NULL)
-  expect_equal(transform(pars)$rel_igas, rep(1, 16))
-  expect_equal(transform(c(pars, rel_igas_04 = 3))$rel_igas,
-               c(3, rep(1, 15)))
+  expect_equal(transform(pars)$rel_igas, rep(1, 17))
+  expect_equal(transform(c(pars, rel_igas_00 = 3))$rel_igas,
+               c(3, rep(1, 16)))
+  expect_equal(transform(c(pars, rel_igas_01_04 = 3))$rel_igas,
+               c(1, 3, rep(1, 15)))
+  ## a band that the model does not have (as "04" was) is an error, not
+  ## silently ignored
+  expect_error(transform(c(pars, rel_igas_04 = 3)),
+               "unknown parameter 'rel_igas_04'")
 })
 
 test_that("observations of invasive disease by age are checked", {
@@ -96,11 +112,11 @@ test_that("observations of invasive disease by age are checked", {
                "observations must be within the period of the data")
   ## ages must be whole age groups, and cover every age once
   bad <- obs
-  bad$age_end[[1]] <- 3
+  bad$age_end[[2]] <- 3
   expect_error(helium_igas_by_age(data, bad),
-               "ages 0 to 3 are not whole age groups of the model")
+               "ages 1 to 3 are not whole age groups of the model")
   bad <- obs
-  bad$age_start[[2]] <- 6
+  bad$age_start[[3]] <- 6
   expect_error(helium_igas_by_age(data, bad),
                "ages 6 to 9 are not whole age groups of the model")
   expect_error(helium_igas_by_age(data, obs[-3, ]),
@@ -111,7 +127,13 @@ test_that("observations of invasive disease by age are checked", {
   one <- data.frame(start = model_date(0), end = model_date(83),
                     age_start = 0, age_end = 100, cases = 10)
   expect_equal(helium_igas_by_age(data, one)$parameters$igas_age_group,
-               matrix(1, 1, 16))
+               matrix(1, 1, 17))
+  ## as is one of all those under 5, which is the two youngest age groups
+  under_5 <- obs[-c(1, 9), ]
+  under_5$age_start[c(1, 8)] <- 0
+  expect_equal(
+    helium_igas_by_age(data, under_5)$parameters$igas_age_group[1, ],
+    c(1, 1, rep(0, 15)))
 })
 
 test_that("the model has no invasive disease by age by default", {
@@ -119,7 +141,7 @@ test_that("the model has no invasive disease by age by default", {
                list(rel_igas = rep(1, 3), n_igas_age = 1L,
                     igas_age_n_day = 1L, igas_age_group = matrix(0, 1, 3),
                     igas_age_window = matrix(0, 1, 1)))
-  for (n_group in c(1, 16)) {
+  for (n_group in c(1, 17)) {
     gas <- example_gas_parameters(n_group)
     pars <- model_parameters(gas, n_group = n_group)
     expect_equal(pars[names(no_igas_age_parameters(n_group))],
@@ -131,13 +153,13 @@ test_that("the model has no invasive disease by age by default", {
   }
   bad <- function(...) {
     gas[names(list(...))] <- list(...)
-    model_parameters(gas, n_group = 16)
+    model_parameters(gas, n_group = 17)
   }
-  expect_error(bad(rel_igas = rep(1, 15)))
-  expect_error(bad(rel_igas = rep(-1, 16)))
+  expect_error(bad(rel_igas = rep(1, 16)))
+  expect_error(bad(rel_igas = rep(-1, 17)))
   expect_error(bad(n_igas_age = 2))
-  expect_error(bad(igas_age_group = matrix(0, 1, 15)))
-  expect_error(bad(igas_age_group = matrix(2, 1, 16)))
+  expect_error(bad(igas_age_group = matrix(0, 1, 16)))
+  expect_error(bad(igas_age_group = matrix(2, 1, 17)))
   expect_error(bad(igas_age_window = matrix(0, 1, 2)))
   expect_error(bad(igas_age_window = matrix(2, 1, 1)))
   expect_error(bad(igas_age_n_day = 0))
@@ -156,7 +178,7 @@ test_that("the risk of invasive disease can differ by age", {
   expect_true(all(rel$igas_inc[-1] > base$igas_inc[-1]))
 
   ## by band: the cases in a band are in proportion to its relative risk
-  count <- function(y) matrix(y$igas_age_count[, 13], 7)
+  count <- function(y) matrix(y$igas_age_count[, 13], 8)
   bands <- helium_igas_age_bands()
   for (b in names(bands)) {
     args <- setNames(list(igas, 3), c("igas", paste0("rel_igas_", b)))
@@ -168,10 +190,10 @@ test_that("the risk of invasive disease can differ by age", {
     ## time step is 1 - exp(-rate))
     expect_equal(ratio[k, ], c(3, 3), tolerance = 1e-4)
     expect_true(all(ratio[k, ] < 3))
-    expect_equal(ratio[-k, ], matrix(1, 6, 2), tolerance = 1e-12)
+    expect_equal(ratio[-k, ], matrix(1, 7, 2), tolerance = 1e-12)
   }
   ## with the same relative risk everywhere, as a higher overall risk
-  all <- setNames(as.list(rep(2, 7)), paste0("rel_igas_", names(bands)))
+  all <- setNames(as.list(rep(2, 8)), paste0("rel_igas_", names(bands)))
   doubled <- simulate_deterministic(do.call(igas_pars, c(list(igas), all)),
                                     times)
   p_I <- example_helium_parameters()$p_I
@@ -191,31 +213,31 @@ test_that("invasive disease is counted by age over each period", {
   weekly <- y$igas_inc[seq(8, 85, 7)]
 
   ## cases at all ages over each period: weeks 2 to 5, and 6 to 12
-  expect_equal(y$igas_age_total[1:7, 85], rep(sum(weekly[2:5]), 7))
-  expect_equal(y$igas_age_total[8:14, 85], rep(sum(weekly[6:12]), 7))
+  expect_equal(y$igas_age_total[1:8, 85], rep(sum(weekly[2:5]), 8))
+  expect_equal(y$igas_age_total[9:16, 85], rep(sum(weekly[6:12]), 8))
   ## nothing is counted before a period starts, or after it ends
   expect_true(all(y$igas_age_total[, 1:8] == 0))
-  expect_true(all(y$igas_age_total[8:14, 1:36] == 0))
-  expect_equal(y$igas_age_total[1:7, 36], y$igas_age_total[1:7, 85])
-  expect_true(all(y$igas_age_total[1:7, 30] < y$igas_age_total[1:7, 36]))
+  expect_true(all(y$igas_age_total[9:16, 1:36] == 0))
+  expect_equal(y$igas_age_total[1:8, 36], y$igas_age_total[1:8, 85])
+  expect_true(all(y$igas_age_total[1:8, 30] < y$igas_age_total[1:8, 36]))
 
   ## the bands add up to the total, and the shares to one
-  count <- array(y$igas_age_count, c(7, 2, 85))
+  count <- array(y$igas_age_count, c(8, 2, 85))
   expect_equal(apply(count, 2:3, sum)[1, ], y$igas_age_total[1, ])
-  expect_equal(apply(count, 2:3, sum)[2, ], y$igas_age_total[8, ])
-  share <- array(y$igas_age_share, c(7, 2, 85))
+  expect_equal(apply(count, 2:3, sum)[2, ], y$igas_age_total[9, ])
+  share <- array(y$igas_age_share, c(8, 2, 85))
   expect_equal(colSums(share[, , 85]), c(1, 1))
   expect_equal(share[, , 85], count[, , 85] /
-                 rep(colSums(count[, , 85]), each = 7))
+                 rep(colSums(count[, , 85]), each = 8))
   expect_true(all(y$igas_age_share[, 1:8] == 0))
 
   ## the share of a band is the risk-weighted exposure of its age groups
   bands <- helium_igas_age_bands()
   flat <- simulate_deterministic(igas_pars(igas), days)
-  flat_count <- array(flat$igas_age_count, c(7, 2, 85))[, , 85]
+  flat_count <- array(flat$igas_age_count, c(8, 2, 85))[, , 85]
   rel <- vapply(bands, function(i) pars$rel_igas[[i[[1]]]], numeric(1))
   expect_equal(share[, , 85],
-               flat_count * rel / rep(colSums(flat_count * rel), each = 7),
+               flat_count * rel / rep(colSums(flat_count * rel), each = 8),
                tolerance = 1e-6)
 
   ## counting does not start in a burn-in
@@ -225,7 +247,7 @@ test_that("invasive disease is counted by age over each period", {
   y <- dust2::dust_unpack_state(
     sys, dust2::dust_system_simulate(sys, c(-14, -7, 0, 7, 35)))
   expect_true(all(y$igas_age_total[, 1:4] == 0))
-  expect_true(all(y$igas_age_total[1:7, 5] > 0))
+  expect_true(all(y$igas_age_total[1:8, 5] > 0))
 })
 
 test_that("data are prepared with invasive disease by age", {
@@ -236,7 +258,7 @@ test_that("data are prepared with invasive disease by age", {
   expect_equal(names(x), names(x0))
   other <- setdiff(names(x), c("obs_igas_age", "igas_age_size"))
   expect_equal(unclass(x)[other], unclass(x0)[other])
-  empty <- rep(NA_real_, 14)
+  empty <- rep(NA_real_, 16)
   expect_equal(unclass(x$obs_igas_age),
                c(rep(list(empty), 11), list(igas$data$cases)))
   expect_equal(unclass(x$igas_age_size),
@@ -273,7 +295,7 @@ test_that("the age distribution of invasive disease is fitted", {
   ## the likelihood is highest at the relative risk that the data were
   ## made with, whatever the overall risk
   obs <- igas_observations()
-  obs$cases <- round(share * rep(c(3000, 5000), each = 7))
+  obs$cases <- round(share * rep(c(3000, 5000), each = 8))
   matched <- helium_igas_by_age(data, obs)
   f <- helium_filter(data, 1, deterministic = TRUE, igas_by_age = matched)
   f0 <- helium_filter(data, 1, deterministic = TRUE)
@@ -306,11 +328,11 @@ test_that("the relative risk of invasive disease can be fitted", {
   data <- igas_data()
   igas <- helium_igas_by_age(data, igas_observations())
   pars <- example_helium_parameters()
-  nms <- c("p_I", "rel_igas_04", "rel_igas_75", "rho_igas_age")
+  nms <- c("p_I", "rel_igas_00", "rel_igas_75", "rho_igas_age")
   fixed <- c(pars[setdiff(names(pars), c(nms, "q_F"))], igas$parameters)
   packer <- helium_packer(nms, NULL, fixed = fixed)
   p <- packer$unpack(c(pars$p_I, 2, 6, 0.05))
-  expect_equal(p$rel_igas, c(2, rep(1, 14), 6))
+  expect_equal(p$rel_igas, c(2, rep(1, 15), 6))
   expect_equal(p$rho_igas_age, 0.05)
   expect_equal(p[names(igas$parameters)], igas$parameters)
   unfilter <- helium_filter(data, 1, deterministic = TRUE, igas_by_age = igas)

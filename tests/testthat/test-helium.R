@@ -1,10 +1,99 @@
 test_that("helium age groups are parametrised correctly", {
   groups <- helium_age_groups()
-  expect_equal(16L, groups$n_group)
+  expect_equal(17L, groups$n_group)
   expect_equal(length(groups$age_start), groups$n_group)
   expect_equal(length(groups$age_end), groups$n_group)
   expect_true(all(groups$age_end > groups$age_start))
   expect_equivalent(unlist(groups$idx_ukhsa), seq_len(groups$n_group))
+
+  ## infants, then those aged 1-4, then bands of five years to 75 and over
+  expect_equal(groups$age_start[1:2], c(0, 1))
+  expect_equal(groups$age_end[1:2], c(1, 5))
+  width <- groups$age_end - groups$age_start
+  expect_equal(width, c(1, 4, rep(5, 14), 25))
+  ## each starts where the one before ends
+  expect_equal(groups$age_start[-1], groups$age_end[-groups$n_group])
+
+  ## the UKHSA bands are named after the ages of their groups
+  expect_equal(names(groups$idx_ukhsa), ukhsa_age_group_names())
+  expect_equal(names(groups$idx_ukhsa),
+               c("00", "01_04", "05_14", "15_44", "45_64", "65_74", "75"))
+  first <- vapply(groups$idx_ukhsa, function(i) min(groups$age_start[i]),
+                  numeric(1))
+  last <- vapply(groups$idx_ukhsa, function(i) max(groups$age_end[i]) - 1,
+                 numeric(1))
+  expect_equal(unname(first), c(0, 1, 5, 15, 45, 65, 75))
+  expect_equal(unname(last), c(0, 4, 14, 44, 64, 74, 99))
+})
+
+test_that("the UKHSA bands are a parameter of the model", {
+  groups <- helium_age_groups()
+  band <- helium_ukhsa_band(groups$n_group)
+  expect_equal(dim(band), c(7, 17))
+  ## every age group is in one band: that of idx_ukhsa
+  expect_equal(colSums(band), rep(1, 17))
+  for (b in seq_along(groups$idx_ukhsa)) {
+    expect_equal(which(band[b, ] == 1), groups$idx_ukhsa[[b]])
+  }
+  ## without the age groups of helium there are no bands
+  for (n_group in c(1, 3, 16, 18)) {
+    expect_equal(helium_ukhsa_band(n_group), matrix(0, 7, n_group))
+  }
+
+  ## these are the default
+  for (n_group in c(1, 16, 17)) {
+    pars <- model_parameters(example_gas_parameters(n_group))
+    expect_equal(pars$ukhsa_band, helium_ukhsa_band(n_group))
+  }
+  expect_equal(
+    helium_create_transform(NULL)(example_helium_parameters())$ukhsa_band,
+    band)
+
+  ## one that is given is kept, and must have a row for each band and a
+  ## column for each age group
+  gas <- example_gas_parameters(2)
+  gas$phi_S <- c(0.2, 0.6)
+  gas$ukhsa_band <- rbind(0, 0, c(1, 1), 0, 0, 0, c(0, 1))
+  dem <- demographic_parameters(2)
+  dem$alpha <- 0
+  dem$omega[] <- 0
+  pars <- model_parameters(gas, demographic_pars = dem)
+  expect_equal(pars$ukhsa_band, gas$ukhsa_band)
+  bad <- function(band) {
+    gas$ukhsa_band <- band
+    model_parameters(gas, demographic_pars = dem)
+  }
+  expect_error(bad(matrix(0, 6, 2)), "'ukhsa_band' must be of dimension 7, 2")
+  expect_error(bad(matrix(0, 7, 3)), "'ukhsa_band' must be of dimension 7, 2")
+  ## and the model itself needs one of that size
+  pars_bad <- pars
+  pars_bad$ukhsa_band <- matrix(0, 6, 2)
+  expect_error(dust2::dust_system_create(model, pars_bad), "ukhsa_band")
+
+  ## the outputs by band are over the age groups in each band (which are
+  ## the same size here), and zero for a band with none
+  y <- simulate_deterministic(pars, c(0, 7, 14))
+  expect_equal(y$etiologic_fraction_05_14[-1], rep(0.4, 2))
+  expect_equal(y$etiologic_fraction_75[-1], rep(0.6, 2))
+  expect_equal(y$scarlet_fever_inc_05_14, colSums(y$scarlet_fever_inc_by_group))
+  expect_equal(y$scarlet_fever_inc_75, y$scarlet_fever_inc_by_group[2, ])
+  expect_equal(y$daily_gas_pharyngitis_rate_05_14,
+               y$daily_gas_pharyngitis_rate)
+  expect_true(all(y$daily_gas_pharyngitis_rate_75[-1] > 0))
+  expect_true(all(y$daily_scarlet_fever_rate_75[-1] > 0))
+  for (b in c("00", "01_04", "15_44", "45_64", "65_74")) {
+    for (nm in c("etiologic_fraction_", "scarlet_fever_inc_",
+                 "daily_scarlet_fever_rate_", "daily_gas_pharyngitis_rate_")) {
+      expect_true(all(y[[paste0(nm, b)]] == 0), label = paste0(nm, b))
+    }
+  }
+  ## and all are zero without the age groups of helium
+  y <- simulate_deterministic(example_parameters(16), c(0, 7, 14))
+  by_band <- grep("_[0-9]+$", names(y), value = TRUE)
+  expect_length(by_band, 4 * 7)
+  for (nm in by_band) {
+    expect_true(all(y[[nm]] == 0), label = nm)
+  }
 })
 
 test_that("helium_saved_states", {
@@ -12,7 +101,8 @@ test_that("helium_saved_states", {
   expect_equal(nms, unique(nms))
 
   ## all are states of the model
-  sys <- dust2::dust_system_create(model, example_parameters(16))
+  sys <- dust2::dust_system_create(
+    model, example_parameters(helium_age_groups()$n_group))
   expect_true(all(nms %in% names(dust2::dust_unpack_index(sys))))
 
   ## includes the modelled equivalent of everything we fit to
@@ -148,6 +238,12 @@ test_that("helium_prepare_data", {
   ## the all-age pharyngitis rate is only used where there is none by age
   expect_equal(x$obs_daily_pharyngitis_rate, c(rep(NA, 5), 15))
   expect_equal(x$obs_daily_pharyngitis_rate_75, c(5:9, NA))
+  ## there are rates for infants, and for those aged 1-4
+  for (nm in c("pharyngitis_rate_00", "pharyngitis_rate_01_04",
+               "scarlet_fever_rate_00", "scarlet_fever_rate_01_04")) {
+    expect_equal(x[[paste0("obs_daily_", nm)]], data[[paste0("daily_", nm)]])
+  }
+  expect_false("obs_daily_pharyngitis_rate_04" %in% names(x))
   expect_equal(x$obs_igas_inc, data$igas_inc)
 
   expect_error(helium_prepare_data(data[names(data) != "igas_inc"]),
@@ -237,9 +333,16 @@ test_that("helium_create_transform", {
   pars <- transform(gas_pars)
 
   expect_equal(names(pars), unique(names(pars)))
-  ## rates of leaving the population are passed to the model as a matrix
+  ## rates of leaving the population are passed to the model as a matrix,
+  ## and a single rate of ageing as that rate for every age group
   dem_pars$omega <- matrix(dem_pars$omega, ncol = 1)
+  dem_pars$r_age <- rep(2, n_group)
   expect_equal(pars[names(dem_pars)], dem_pars)
+
+  ## a rate of ageing for each age group is passed on as it is
+  dem_pars$r_age <- 1 / (52 * with(helium_age_groups(), age_end - age_start))
+  expect_equal(helium_create_transform(dem_pars)(gas_pars)$r_age,
+               dem_pars$r_age)
 })
 
 test_that("helium_packer", {
@@ -304,7 +407,7 @@ test_that("helium can be compared with scarlet fever consultation counts", {
   observed[paste0("daily_scarlet_fever_rate_", groups)] <- NA
   ll0 <- helium_compare(state, observed, pars)
 
-  exposure <- 5 * 320 * c(0.06, 0.12, 0.38, 0.26, 0.1, 0.08)
+  exposure <- 5 * 320 * c(0.012, 0.048, 0.12, 0.38, 0.26, 0.1, 0.08)
   rate <- state[paste0("daily_scarlet_fever_rate_", groups), 3]
   observed[paste0("gp_exposure_", groups)] <- exposure
   observed[paste0("scarlet_fever_consultations_", groups)] <-
@@ -315,7 +418,7 @@ test_that("helium can be compared with scarlet fever consultation counts", {
                tolerance = 1e-5)
 
   ## a stream with no exposure is skipped
-  observed$gp_exposure_04 <- NA
+  observed$gp_exposure_01_04 <- NA
   ll1 <- helium_compare(state, observed, pars)
   expect_true(all(ll1 > ll))
   expect_equal(compare_compiled(sys, observed, helium_prepare_data), ll1,

@@ -18,7 +18,8 @@ from zero.}
 as passed to the \link{model}: the last value is used for any later days.}
 
 \item{r_age}{The rate of ageing from each age group to the next, per
-week.}
+week: a value for each age group (that for the last is not used), or
+a single value for all.}
 }
 \value{
 A matrix with a row for each age group and a column for each day
