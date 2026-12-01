@@ -11,7 +11,10 @@ age_spline_gamma(age, pars)
 
 \item{pars}{a vector of length three giving the gamma coefficients
 mode, shape, peak (i.e. height of peak at the mode), mode should be > 0,
-shape > 1 and peak should be in unit interval.}
+shape > 1 and peak should be in unit interval. A fourth coefficient,
+also in the unit interval, can be given for the level that the spline
+starts from at age zero and returns to at older ages; this is zero if
+it is not given.}
 }
 \value{
 gamma-based spline at input ages

@@ -9,7 +9,8 @@ helium_constant_likelihood(constant_data, packer)
 \arguments{
 \item{constant_data}{a list with entries \code{etiologic_fraction} and
 \code{asymptomatic_carriage} each containing a data.frame with entries
-\code{age_start}, \code{age_end}, \code{N} and \code{n}.}
+\code{age_start}, \code{age_end}, \code{N} and \code{n}. \code{etiologic_fraction} can be left
+out, when the studies of it are fitted with \code{\link[=helium_studies]{helium_studies()}}.}
 
 \item{packer}{A packer for the fitted parameters, as created by
 \code{\link[=helium_packer]{helium_packer()}}}
@@ -23,4 +24,13 @@ The helium model is fitted to cross-sectional studies of the
 etiologic fraction and of asymptomatic carriage by age, in addition to
 the surveillance time series. This creates the likelihood of those
 studies, to be combined with the particle filter likelihood.
+
+By default each study is taken to measure the model's value exactly, so
+that the number positive is binomial. If the parameters include
+\code{rho_phi_S} (for the etiologic fraction) or \code{rho_prev_A} (for carriage),
+the proportion in each study instead varies around the model's value,
+with variance \code{rho * p * (1 - p)}, and the number positive is
+beta-binomial. This allows for differences between studies in setting,
+methods and time, and stops very large studies from dominating: no study
+is then more informative than a binomial sample of size \code{1 / rho}.
 }

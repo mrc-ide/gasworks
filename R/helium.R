@@ -62,7 +62,7 @@ helium_saved_states <- function() {
     paste0("daily_scarlet_fever_rate_", groups),
     "prev_R", "prev_A", "prev_class", "N", "births_inc", "net_leavers_inc",
     "infections_inc", "gas_pharyngitis_inc", "scarlet_fever_inc",
-    "daily_scarlet_fever_rate")
+    "daily_scarlet_fever_rate", "study_share")
 }
 
 ##' Compare observed and modelled data from the helium model. This is a
@@ -136,19 +136,33 @@ helium_compare <- function(state, observed, pars) {
 ##' @param data The data set to be used for the particle filter,
 ##' This is essentially a [data.frame()] with at least columns `model_week`,
 ##' along with the data used in [helium_compare()].
+##' @param studies Optional studies of the share of pharyngitis that is GAS,
+##' as returned by [helium_studies()]. If given, the model is fitted to
+##' these and not to the weekly rates of consultation for pharyngitis; the
+##' `parameters` of the studies must then be included in the model
+##' parameters (as fixed parameters of [helium_packer()]).
 ##' @return A `dust_filter_data` [data.frame()] with a column `time` (in
 ##' days), and one column for each data stream known to the [model], prefixed
 ##' with `obs_`. Data streams that the helium model is not fitted to are set
 ##' to `NA`, as is the all-age pharyngitis rate in any week where rates by
-##' age are available.
+##' age are available. If `studies` are given, all rates of consultation for
+##' pharyngitis are set to `NA` and the studies are added at the last time.
 ##' @export
-helium_prepare_data <- function(data) {
+helium_prepare_data <- function(data, studies = NULL) {
+  if (!is.null(studies) && !inherits(studies, "helium_studies")) {
+    stop("'studies' must be created by helium_studies()")
+  }
   ret <- prepare_data(data, helium_fitted_states(),
-               paste0("_", ukhsa_age_group_names()))
-  ## where age-disaggregation is not available, use total rate
+                      paste0("_", ukhsa_age_group_names()), studies)
   nms <- sprintf("obs_daily_pharyngitis_rate_%s", ukhsa_age_group_names())
-  by_age <- rowSums(!is.na(ret[nms])) > 0
-  ret$obs_daily_pharyngitis_rate[by_age] <- NA_real_
+  if (is.null(studies)) {
+    ## where age-disaggregation is not available, use total rate
+    by_age <- rowSums(!is.na(ret[nms])) > 0
+    ret$obs_daily_pharyngitis_rate[by_age] <- NA_real_
+  } else {
+    ## the studies replace the weekly rates of consultation for pharyngitis
+    ret[c("obs_daily_pharyngitis_rate", nms)] <- NA_real_
+  }
   ret
 }
 
@@ -161,8 +175,8 @@ helium_prepare_data <- function(data) {
 ##' [helium_constant_likelihood()].
 ##' @export
 helium_filter <- function(data, n_particles, n_threads = 1, seed = NULL,
-                          deterministic = FALSE, burnin = 0) {
-  data <- helium_prepare_data(data)
+                          deterministic = FALSE, burnin = 0, studies = NULL) {
+  data <- helium_prepare_data(data, studies)
   create_filter(data, n_particles, n_threads, seed, deterministic, burnin)
 }
 
@@ -171,9 +185,19 @@ helium_filter <- function(data, n_particles, n_threads = 1, seed = NULL,
 ##' etiologic fraction and of asymptomatic carriage by age, in addition to
 ##' the surveillance time series. This creates the likelihood of those
 ##' studies, to be combined with the particle filter likelihood.
+##'
+##' By default each study is taken to measure the model's value exactly, so
+##' that the number positive is binomial. If the parameters include
+##' `rho_phi_S` (for the etiologic fraction) or `rho_prev_A` (for carriage),
+##' the proportion in each study instead varies around the model's value,
+##' with variance `rho * p * (1 - p)`, and the number positive is
+##' beta-binomial. This allows for differences between studies in setting,
+##' methods and time, and stops very large studies from dominating: no study
+##' is then more informative than a binomial sample of size `1 / rho`.
 ##' @param constant_data a list with entries `etiologic_fraction` and
 ##' `asymptomatic_carriage` each containing a data.frame with entries
-##' `age_start`, `age_end`, `N` and `n`.
+##' `age_start`, `age_end`, `N` and `n`. `etiologic_fraction` can be left
+##' out, when the studies of it are fitted with [helium_studies()].
 ##' @param packer A packer for the fitted parameters, as created by
 ##' [helium_packer()]
 ##' @return A [monty::monty_model()] over the fitted parameters, which can be
@@ -197,12 +221,17 @@ create_constant_log_likelihood <- function(data) {
 
     coefs <- helium_get_spline_coefficients(c("phi_S", "prev_A"), pars)
 
-    loglik_phi_S <- with(data$etiologic_fraction, {
-      dbinom(n, N, mean_age_spline(age_start, age_end, coefs$phi_S,
-                                   age_spline_gamma), TRUE)})
+    ## (the etiologic fraction is left out when the model is instead
+    ## fitted to its own share of pharyngitis that is GAS: helium_studies())
+    loglik_phi_S <- 0
+    if (!is.null(data$etiologic_fraction)) {
+      loglik_phi_S <- with(data$etiologic_fraction, {
+        ll_studies(n, N, mean_age_spline(age_start, age_end, coefs$phi_S,
+                                         age_spline_gamma), pars$rho_phi_S)})
+    }
     loglik_prev_A <- with(data$asymptomatic_carriage, {
-      dbinom(n, N, mean_age_spline(age_start, age_end, coefs$prev_A,
-                                   age_spline_gamma), TRUE)})
+      ll_studies(n, N, mean_age_spline(age_start, age_end, coefs$prev_A,
+                                       age_spline_gamma), pars$rho_prev_A)})
 
     sum(loglik_phi_S) + sum(loglik_prev_A)
   }
@@ -210,11 +239,37 @@ create_constant_log_likelihood <- function(data) {
   constant_log_likelihood
 }
 
+## Log likelihood of studies that each found `n` positive of `N` people,
+## where the model expects a proportion `p`. If `rho` is not given (or is
+## zero) the studies are taken to measure `p` exactly, so the number positive
+## is binomial. Otherwise the proportion in each study varies around `p`,
+## as studies differ in their setting, methods and time, and the number
+## positive is beta-binomial: the proportion in a study has mean `p` and
+## variance `rho * p * (1 - p)`, so that `rho` (between 0 and 1) is the
+## share of the variance of a single observation that is between studies.
+## However large a study, it then cannot be more informative than a
+## binomial sample of size 1 / rho.
+ll_studies <- function(n, N, p, rho = NULL) {
+  if (is.null(rho) || rho == 0) {
+    return(dbinom(n, N, p, log = TRUE))
+  }
+  assert_unit_interval(rho)
+  ret <- rep(-Inf, length(n))
+  ok <- p > 0 & p < 1
+  a <- p[ok] * (1 - rho) / rho
+  b <- (1 - p[ok]) * (1 - rho) / rho
+  ret[ok] <- lchoose(N[ok], n[ok]) + lbeta(n[ok] + a, N[ok] - n[ok] + b) -
+    lbeta(a, b)
+  ## with no variation in the proportion expected, all or none are positive
+  ret[!ok] <- dbinom(n[!ok], N[!ok], p[!ok], log = TRUE)
+  ret
+}
+
 
 helium_get_spline_coefficients <- function(name, pars, prefix = "b") {
   ret <- lapply(name, function(nm) {
-    nms <- grep(sprintf("%s[0-9+]_%s", prefix, nm), names(pars))
-    unlist(pars[nms])
+    nms <- grep(sprintf("%s[0-9+]_%s", prefix, nm), names(pars), value = TRUE)
+    unlist(pars[sort(nms)])
   })
   names(ret) <- name
   ret

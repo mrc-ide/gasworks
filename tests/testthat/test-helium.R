@@ -141,7 +141,7 @@ test_that("helium_prepare_data", {
   expect_s3_class(x, "dust_filter_data")
   expect_equal(x$time, data$model_week * 7)
   expect_equal(names(x), c("time", paste0("obs_", model_data_names()),
-                 model_count_data_names()))
+                 model_count_data_names(), model_study_data_names()))
 
   ## the all-age scarlet fever rate is not fitted in the helium model
   expect_true(all(is.na(x$obs_daily_scarlet_fever_rate)))
@@ -187,7 +187,7 @@ test_that("helium_filter", {
   for (i in seq_len(nrow(x))) {
     dust2::dust_system_run_to_time(sys, x$time[[i]])
     expected <- expected + dust2::dust_system_compare_data(
-      sys, as.list(x[i, names(x) != "time"]))
+      sys, data_row(x, i))
   }
   expect_equal(ll_det, expected)
 })
@@ -323,4 +323,132 @@ test_that("helium can be compared with scarlet fever consultation counts", {
   observed$gp_exposure <- 1600
   expect_equal(compare_compiled(sys, observed, helium_prepare_data), ll1,
                tolerance = 1e-5)
+})
+
+test_that("an age spline can have a level away from its peak", {
+  pars <- example_helium_parameters()
+  transform <- helium_create_transform(NULL)
+  groups <- helium_age_groups()
+
+  p3 <- transform(pars)
+  ## given out of order, to check that the coefficients are sorted
+  p4 <- transform(c(list(b3_phi_S = 0.1), pars))
+  coefs <- c(pars$b0_phi_S, pars$b1_phi_S, pars$b2_phi_S)
+  expect_equal(p3$phi_S,
+               mean_age_spline(groups$age_start, groups$age_end - 1, coefs,
+                               age_spline_gamma))
+  expect_equal(p4$phi_S,
+               mean_age_spline(groups$age_start, groups$age_end - 1,
+                               c(coefs, 0.1), age_spline_gamma))
+  ## the oldest are at the level, the peak is unchanged, others are raised
+  expect_equal(p4$phi_S[[groups$n_group]], 0.1, tolerance = 1e-3)
+  expect_true(all(p4$phi_S >= p3$phi_S))
+  expect_true(all(p4$phi_S <= pars$b2_phi_S))
+  expect_identical(p4$prev_A, p3$prev_A)
+
+  ## and it is used in the likelihood of the studies of etiologic fraction
+  df <- data.frame(age_start = c(0, 5, 20, 60), age_end = c(4, 14, 59, 90),
+                   N = 1e3)
+  truth <- c(list(b3_phi_S = 0.1), pars)
+  data <- list(etiologic_fraction = df, asymptomatic_carriage = df)
+  data$etiologic_fraction$n <- round(df$N * mean_age_spline(
+    df$age_start, df$age_end, c(coefs, 0.1), age_spline_gamma))
+  data$asymptomatic_carriage$n <- 100
+  ll <- create_constant_log_likelihood(data)
+  x <- seq(0.6, 1.4, length.out = 101)
+  y <- vapply(x, function(x) {
+    truth$b3_phi_S <- truth$b3_phi_S * x
+    ll(truth)
+  }, numeric(1))
+  expect_equal(which.max(y), which(x == 1))
+})
+
+test_that("studies can vary around the proportion expected", {
+  n <- c(0, 3, 10, 40, 50)
+  N <- rep(50, 5)
+  p <- c(0.1, 0.2, 0.3, 0.6, 0.9)
+
+  ## binomial with no variation between studies
+  expect_equal(ll_studies(n, N, p), dbinom(n, N, p, log = TRUE))
+  expect_equal(ll_studies(n, N, p, 0), dbinom(n, N, p, log = TRUE))
+  expect_equal(ll_studies(n, N, p, 1e-9), dbinom(n, N, p, log = TRUE),
+               tolerance = 1e-6)
+  expect_error(ll_studies(n, N, p, -0.1))
+  expect_error(ll_studies(n, N, p, 1.1))
+
+  ## a proper distribution with the mean and variance intended
+  for (rho in c(0.01, 0.1, 0.5)) {
+    for (q in c(0.05, 0.4)) {
+      x <- 0:30
+      d <- exp(ll_studies(x, rep(30, 31), rep(q, 31), rho))
+      expect_equal(sum(d), 1)
+      expect_equal(sum(x * d), 30 * q)
+      expect_equal(sum((x - 30 * q)^2 * d),
+                   30 * q * (1 - q) * (1 + 29 * rho))
+    }
+  }
+  ## with rho = 1 every person in a study has the same result
+  d <- exp(ll_studies(0:10, rep(10, 11), rep(0.3, 11), 1 - 1e-12))
+  expect_equal(d[c(1, 11)], c(0.7, 0.3), tolerance = 1e-6)
+  expect_equal(sum(d[2:10]), 0, tolerance = 1e-6)
+
+  ## a proportion of zero or one allows only none or all positive
+  expect_equal(ll_studies(c(0, 1, 5, 4), rep(5, 4), c(0, 0, 1, 1), 0.1),
+               c(0, -Inf, 0, -Inf))
+
+  ## a large study is worth no more than 1 / rho independent people: the
+  ## likelihood of the proportion flattens as the study grows
+  width <- function(N, rho) {
+    q <- seq(0.01, 0.99, 0.001)
+    ll <- ll_studies(rep(0.3 * N, length(q)), rep(N, length(q)), q, rho)
+    diff(range(q[ll > max(ll) - 2]))
+  }
+  expect_lt(width(1e5, NULL), 0.01)
+  expect_gt(width(1e5, 0.02), 0.2)
+  expect_equal(width(1e5, 0.02), width(1e7, 0.02), tolerance = 0.01)
+  expect_gt(width(1e5, 0.02), width(100, NULL))
+  expect_gt(width(100, 0.02), width(100, NULL))
+})
+
+test_that("variation between studies is used in the constant likelihood", {
+  df <- data.frame(age_start = seq(0, 20, 5), age_end = seq(4, 24, 5),
+                   N = c(50, 200, 1e3, 1e4, 1e5))
+  pars <- list(b0_phi_S = 5, b1_phi_S = 2, b2_phi_S = 0.2,
+               b0_prev_A = 10, b1_prev_A = 3, b2_prev_A = 0.3)
+  coefs <- helium_get_spline_coefficients(c("phi_S", "prev_A"), pars)
+  phi_S <- mean_age_spline(df$age_start, df$age_end, coefs$phi_S,
+                           age_spline_gamma)
+  prev_A <- mean_age_spline(df$age_start, df$age_end, coefs$prev_A,
+                            age_spline_gamma)
+  data <- list(etiologic_fraction = cbind(df, n = round(df$N * phi_S * 1.3)),
+               asymptomatic_carriage = cbind(df, n = round(df$N * prev_A)))
+  ll <- create_constant_log_likelihood(data)
+
+  parts <- function(rho_phi_S = NULL, rho_prev_A = NULL) {
+    c(sum(ll_studies(data$etiologic_fraction$n, df$N, phi_S, rho_phi_S)),
+      sum(ll_studies(data$asymptomatic_carriage$n, df$N, prev_A,
+                     rho_prev_A)))
+  }
+  expect_equal(ll(pars), sum(parts()))
+  expect_equal(ll(c(pars, rho_phi_S = 0.05)), sum(parts(0.05)))
+  expect_equal(ll(c(pars, rho_prev_A = 0.1)), sum(parts(NULL, 0.1)))
+  expect_equal(ll(c(pars, rho_phi_S = 0.05, rho_prev_A = 0.1)),
+               sum(parts(0.05, 0.1)))
+
+  ## studies that disagree with the model are far more likely once they
+  ## are allowed to vary, and there is a best amount of variation
+  expect_gt(ll(c(pars, rho_phi_S = 0.05)), ll(pars) + 100)
+  rho <- 10^seq(-4, -0.5, length.out = 50)
+  y <- vapply(rho, function(r) ll(c(pars, rho_phi_S = r)), numeric(1))
+  expect_true(which.max(y) > 1 && which.max(y) < length(rho))
+
+  ## the parameter reaches the likelihood through the packer
+  all_pars <- example_helium_parameters()
+  all_pars[names(pars)] <- pars
+  nms <- c(names(pars), "q_F_2014", "q_F_2020", "rho_phi_S")
+  packer <- helium_packer(
+    nms, NULL, fixed = all_pars[setdiff(names(all_pars), c(nms, "q_F"))])
+  likelihood <- helium_constant_likelihood(data, packer)
+  x <- c(unlist(all_pars[setdiff(nms, "rho_phi_S")], use.names = FALSE), 0.05)
+  expect_equal(monty::monty_model_density(likelihood, x), sum(parts(0.05)))
 })

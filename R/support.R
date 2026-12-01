@@ -116,13 +116,22 @@ model_count_data_names <- function() {
           paste0("gp_exposure", suffix)))
 }
 
+## Names of the columns for studies of the share of pharyngitis that is GAS
+model_study_data_names <- function() {
+  c("obs_study_positive", "study_tested")
+}
+
 ## Convert weekly data into the form required by the model's comparison
 ## function: a time in days and one column for every data stream, with any
 ## that are not being fitted set to missing so that they are skipped.
 ##
 ## count_suffix identifies the streams of scarlet fever consultation counts
 ## that the model is fitted to ("" for all ages, "_<group>" by age)
-prepare_data <- function(data, states, count_suffix) {
+##
+## studies: optional studies of the share of pharyngitis that is GAS, as
+## returned by helium_studies(), which are compared with the model at the
+## last time in the data
+prepare_data <- function(data, states, count_suffix, studies = NULL) {
   msg <- setdiff(c("model_week", states), names(data))
   if (length(msg) > 0) {
     stop("missing or misnamed data: ", paste(msg, collapse = ", "))
@@ -145,6 +154,16 @@ prepare_data <- function(data, states, count_suffix) {
     ret[[paste0("obs_", count)]] <- n
     ret[[exposure]] <- e
   }
+  ## Studies are compared with the model once, at the end. Each row holds
+  ## a value for every study, which is missing at all other times.
+  n_study <- if (is.null(studies)) 1 else nrow(studies$data)
+  positive <- tested <- rep(list(rep(NA_real_, n_study)), nrow(ret))
+  if (!is.null(studies)) {
+    positive[[nrow(ret)]] <- as.numeric(studies$data$n)
+    tested[[nrow(ret)]] <- as.numeric(studies$data$N)
+  }
+  ret$obs_study_positive <- I(positive)
+  ret$study_tested <- I(tested)
   dust2::dust_filter_data(ret, time = "time")
 }
 
@@ -276,26 +295,34 @@ age_spline_lognormal <- function(age, pars) {
 ##' @param age a vector of ages
 ##' @param pars a vector of length three giving the gamma coefficients
 ##' mode, shape, peak (i.e. height of peak at the mode), mode should be > 0,
-##' shape > 1 and peak should be in unit interval.
+##' shape > 1 and peak should be in unit interval. A fourth coefficient,
+##' also in the unit interval, can be given for the level that the spline
+##' starts from at age zero and returns to at older ages; this is zero if
+##' it is not given.
 ##' @return gamma-based spline at input ages
 ##' @export
 ##' @importFrom stats dgamma
 age_spline_gamma <- function(age, pars) {
-  assert_length(pars, 3)
+  if (!length(pars) %in% 3:4) {
+    stop("'pars' must be of length 3 or 4")
+  }
   assert_nonnegative(age)
 
   mode  <- pars[1]
   shape <- pars[2]
   peak  <- pars[3]
+  level <- if (length(pars) == 4) pars[4] else 0
 
   assert_positive(mode)
   stopifnot(shape > 1)
   assert_unit_interval(peak)
+  assert_unit_interval(level)
 
   ## mode of gamma = (shape - 1) / rate
   rate <- (shape - 1) / mode
-  peak * exp(dgamma(age, shape, rate, log = TRUE) -
-               dgamma(mode, shape, rate, log = TRUE))
+  hump <- exp(dgamma(age, shape, rate, log = TRUE) -
+                dgamma(mode, shape, rate, log = TRUE))
+  level + (peak - level) * hump
 }
 
 ##' @title mean_age_spline

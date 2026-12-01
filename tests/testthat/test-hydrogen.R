@@ -87,7 +87,7 @@ test_that("hydrogen_prepare_data", {
   expect_s3_class(x, "dust_filter_data")
   expect_equal(x$time, data$model_week * 7)
   expect_equal(names(x), c("time", paste0("obs_", model_data_names()),
-                 model_count_data_names()))
+                 model_count_data_names(), model_study_data_names()))
   for (nm in hydrogen_fitted_states()) {
     expect_equal(x[[paste0("obs_", nm)]], data[[nm]])
   }
