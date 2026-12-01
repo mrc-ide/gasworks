@@ -24,7 +24,15 @@ compare_compiled <- function(sys, observed, prepare, state = NULL) {
     dust2::dust_system_set_state(sys, unname(full_state))
   }
   data <- prepare(data.frame(model_week = 1, observed))
-  dust2::dust_system_compare_data(sys, as.list(data[names(data) != "time"]))
+  dust2::dust_system_compare_data(sys, data_row(data, 1))
+}
+
+## One row of prepared data as the list that the compiled comparison takes;
+## the columns that hold a value per study are lists of vectors
+data_row <- function(data, i) {
+  lapply(data[i, names(data) != "time"], function(x) {
+    if (is.list(x)) x[[1]] else x
+  })
 }
 
 ## Simulate, returning a list of arrays with one element per model variable
@@ -43,6 +51,13 @@ upgrade_legacy_parameters <- function(pars) {
   pars$n_class <- 1
   pars$rel_susceptibility <- 1
   pars$rel_symptoms <- 1
+  pars$rel_scarlet_fever <- 1
+  pars[names(no_study_parameters(n_group))] <- no_study_parameters(n_group)
+  pars$m_school <- matrix(0, n_group, n_group)
+  pars$school_open <- 1
+  pars$omega <- matrix(pars$omega, n_group, 1)
+  pars[names(no_igas_age_parameters(n_group))] <-
+    no_igas_age_parameters(n_group)
   pars$U0 <- array(pars$U0, c(n_group, 1))
   for (nm in c("A0", "E0", "S0", "P0", "F0", "R0")) {
     pars[[nm]] <- array(pars[[nm]], c(n_group, 1, length(pars[[nm]]) / n_group))

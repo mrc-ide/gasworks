@@ -10,8 +10,9 @@ n_group <- parameter(1, type = "integer", constant = TRUE)
 ## Exposure classes. The population is divided by the number of infections
 ## that each person has completed: none, one, two, ... up to n_class - 1 or
 ## more (the last class is absorbing). Immunity is partial and accumulates
-## with exposure: each class has a susceptibility to infection, and a
-## probability of symptoms if infected, relative to those of people who have
+## with exposure: each class has a susceptibility to infection, a
+## probability of symptoms if infected, and a probability that a symptomatic
+## infection becomes scarlet fever, relative to those of people who have
 ## never been infected. Any infection, symptomatic or not, moves a person up
 ## one class when it ends. A person keeps the class they were infected in
 ## until then, so that an infected person's class counts the infections they
@@ -22,12 +23,15 @@ n_group <- parameter(1, type = "integer", constant = TRUE)
 n_class <- parameter(1, type = "integer", constant = TRUE)
 rel_susceptibility <- parameter()
 rel_symptoms <- parameter()
-dim(rel_susceptibility, rel_symptoms) <- n_class
+rel_scarlet_fever <- parameter()
+dim(rel_susceptibility, rel_symptoms, rel_scarlet_fever) <- n_class
 
 ## Daily time-varying inputs; values are held at their last entry after the
 ## end of the series, and at their first before time zero (the model can be
 ## started earlier, to let it settle before the period of interest)
 alpha_t <- alpha[max(1, min(as.integer(time) + 1, length(alpha)))]
+## Net rate of leaving the population, by age group (rows) and day (columns)
+omega_t[] <- omega[i, max(1, min(as.integer(time) + 1, ncol(omega)))]
 ## Probability of reporting a scarlet fever case (time-varying)
 q_F_t <- q_F[max(1, min(as.integer(time) + 1, length(q_F)))]
 
@@ -169,9 +173,58 @@ update(etiologic_fraction_75) <- (
   if (n_group == 16) weighted_phi_S[16] / N[16] else 0)
 
 ## Force of infection
+## The share of consultations for pharyngitis that are GAS, for comparison
+## with studies that swabbed patients presenting with a sore throat. The
+## model's consultations for GAS pharyngitis and the person-days they arise
+## from are accumulated by age group over the days marked in share_window
+## (the weeks for which the observed rate of consultation for pharyngitis of
+## any cause, all_cause_rate, was calculated). For each study the share is
+## the model's GAS consultations divided by the consultations of any cause
+## that were observed, each summed over the age groups that the study covers
+## (study_weight is the proportion of each age group that it includes).
+share_t <- if (time < 0) 0 else
+  share_window[max(1, min(as.integer(time) + 1, length(share_window)))]
+new_cum_gas_pharyngitis[] <-
+  cum_gas_pharyngitis[i] + sum(n_ES[i, ]) * share_t
+new_cum_person_days[] <- cum_person_days[i] + N[i] * dt * share_t
+update(cum_gas_pharyngitis[]) <- new_cum_gas_pharyngitis[i]
+update(cum_person_days[]) <- new_cum_person_days[i]
+study_gas_part[, ] <- study_weight[i, j] * new_cum_gas_pharyngitis[j]
+study_all_part[, ] <-
+  study_weight[i, j] * new_cum_person_days[j] * all_cause_rate[j]
+study_gas[] <- sum(study_gas_part[i, ]) * p_T
+study_all[] <- sum(study_all_part[i, ])
+update(study_share[]) <- if (study_all[i] > 0) study_gas[i] / study_all[i] else 0
+
+## Invasive disease by age. Cases are counted for each of a number of
+## observations, each of which covers some age groups (igas_age_group, one
+## where an age group is included) over some days (igas_age_window, one on
+## the days included, from day zero), along with the cases at all ages over
+## the same days. The share of an observation is the first as a proportion
+## of the second, for comparison with the age distribution of reported cases.
+igas_age_t <- if (time < 0) 0 else
+  min(as.integer(time) + 1, igas_age_n_day)
+new_igas_age_part[, ] <- igas_age_group[i, j] * n_I[j]
+new_igas_age_count[] <- igas_age_count[i] + sum(new_igas_age_part[i, ]) *
+  (if (igas_age_t > 0) igas_age_window[i, igas_age_t] else 0)
+new_igas_age_total[] <- igas_age_total[i] + sum(n_I[]) *
+  (if (igas_age_t > 0) igas_age_window[i, igas_age_t] else 0)
+update(igas_age_count[]) <- new_igas_age_count[i]
+update(igas_age_total[]) <- new_igas_age_total[i]
+update(igas_age_share[]) <- if (new_igas_age_total[i] > 0)
+  new_igas_age_count[i] / new_igas_age_total[i] else 0
+
 update(beta_t) <- beta * (1 + sigma * cos(2 * pi * (t0 + time - t_s) / 365.25))
+## Contact between age groups falls when schools are closed: a proportion
+## kappa_school of the contacts made at school (m_school, which are part of
+## m) is lost. school_open is the proportion of schools open on each day
+## (from day zero; its first value is used before then, and its last value
+## after it ends).
+school_closed <-
+  1 - school_open[max(1, min(as.integer(time) + 1, length(school_open)))]
+m_t[, ] <- m[i, j] - kappa_school * school_closed * m_school[i, j]
 ## (there is no transmission from an age group with no population)
-lambda[, ] <- if (N[j] > 0) beta_t * m[i, j] *
+lambda[, ] <- if (N[j] > 0) beta_t * m_t[i, j] *
   (sum(A[j, , ]) * theta_A + sum(S[j, , ]) + sum(P[j, , ])) / N[j] else 0
 foi[] <- sum(lambda[i, ])
 
@@ -189,7 +242,8 @@ r_F[]  <- k_F / delta_F
 ## enters R, and anybody who starts there leaves on the first step
 p_leave_R <- if (delta_R > 0) 1 - exp(-k_R / delta_R * dt) else 1
 # rate of developing iGAS
-r_I[]  <- foi[i] * p_I
+## (the risk of invasive disease on exposure can differ by age group)
+r_I[]  <- foi[i] * p_I * rel_igas[i]
 
 ## Calculate number of births
 n_xU[1] <- round(alpha_t * dt_week)
@@ -198,13 +252,13 @@ n_xU[1] <- round(alpha_t * dt_week)
 ## note that this can be negative when there is a net population increase due
 ## to immigration > emigration + death. entrants are distributed across disease
 ## states in proportion to the general population.
-n_Ux[, ]   <- round(U[i, j] * omega[i] * dt_week)
-n_Ax[, , ] <- round(A[i, j, k] * omega[i] * dt_week)
-n_Ex[, , ] <- round(E[i, j, k] * omega[i] * dt_week)
-n_Sx[, , ] <- round(S[i, j, k] * omega[i] * dt_week)
-n_Px[, , ] <- round(P[i, j, k] * omega[i] * dt_week)
-n_Fx[, , ] <- round(F[i, j, k] * omega[i] * dt_week)
-n_Rx[, , ] <- round(R[i, j, k] * omega[i] * dt_week)
+n_Ux[, ]   <- round(U[i, j] * omega_t[i] * dt_week)
+n_Ax[, , ] <- round(A[i, j, k] * omega_t[i] * dt_week)
+n_Ex[, , ] <- round(E[i, j, k] * omega_t[i] * dt_week)
+n_Sx[, , ] <- round(S[i, j, k] * omega_t[i] * dt_week)
+n_Px[, , ] <- round(P[i, j, k] * omega_t[i] * dt_week)
+n_Fx[, , ] <- round(F[i, j, k] * omega_t[i] * dt_week)
+n_Rx[, , ] <- round(R[i, j, k] * omega_t[i] * dt_week)
 
 ## calculate net aging; people keep their exposure class as they age
 n_Ui[, ] <-
@@ -247,12 +301,13 @@ n_R[, , ] <- Binomial(R[i, j, k] + dem_R[i, j, k], p_leave_R)
 n_I[] <- Binomial(N[i] + dem_N[i], 1 - exp(-r_I[i] * dt_week))
 
 ## Draw the numbers of transitions between compartments. The probability
-## that an infection is symptomatic depends on the exposure class.
+## that an infection is symptomatic, and that a symptomatic infection
+## becomes scarlet fever, depend on the exposure class.
 n_UE[, ] <- Binomial(n_U[i, j], p_S * rel_symptoms[j])
 n_UA[, ] <- n_U[i, j] - n_UE[i, j]
 n_AR[, ] <- Binomial(n_A[i, j, k_A], p_R)
 n_AU[, ] <- n_A[i, j, k_A] - n_AR[i, j]
-n_EP[, ] <- Binomial(n_E[i, j, k_E], p_F)
+n_EP[, ] <- Binomial(n_E[i, j, k_E], p_F * rel_scarlet_fever[j])
 n_ES[, ] <- n_E[i, j, k_E] - n_EP[i, j]
 n_SR[, ] <- n_S[i, j, k_S]
 n_PF[, ] <- n_P[i, j, k_P]
@@ -303,6 +358,12 @@ initial(scarlet_fever_cases) <- 0
 initial(igas_inc, zero_every = 7) <- 0
 initial(births_inc, zero_every = 7) <- 0
 initial(net_leavers_inc, zero_every = 7) <- 0
+initial(cum_gas_pharyngitis[]) <- 0
+initial(cum_person_days[]) <- 0
+initial(study_share[]) <- 0
+initial(igas_age_count[]) <- 0
+initial(igas_age_total[]) <- 0
+initial(igas_age_share[]) <- 0
 initial(beta_t) <- 0
 initial(daily_gas_pharyngitis_rate) <- 0
 initial(daily_scarlet_fever_rate) <- 0
@@ -372,7 +433,8 @@ theta_A <- parameter()
 
 alpha <- parameter() # time-varying number of births
 dim(alpha) <- parameter(rank = 1)
-omega <- parameter()
+omega <- parameter() # time-varying net rate of leaving the population
+dim(omega) <- parameter(rank = 2)
 r_age <- parameter(0) # rate of aging - determined by group size
 
 q_F <- parameter()
@@ -380,12 +442,46 @@ dim(q_F) <- parameter(rank = 1)
 
 phi_S <- parameter()
 
+## School holidays (see above); by default they have no effect
+m_school <- parameter()
+school_open <- parameter()
+dim(school_open) <- parameter(rank = 1)
+kappa_school <- parameter(0)
+
+## Studies of the share of pharyngitis that is GAS (see above); by default
+## there is one study, with no weight on any age group and no data
+n_study <- parameter(1, type = "integer", constant = TRUE)
+study_weight <- parameter()
+all_cause_rate <- parameter()
+share_window <- parameter()
+dim(share_window) <- parameter(rank = 1)
+dim(study_weight) <- c(n_study, n_group)
+dim(all_cause_rate) <- n_group
+dim(cum_gas_pharyngitis, new_cum_gas_pharyngitis) <- n_group
+dim(cum_person_days, new_cum_person_days) <- n_group
+dim(study_gas_part, study_all_part) <- c(n_study, n_group)
+dim(study_gas, study_all, study_share) <- n_study
+
+## Invasive disease by age (see above); by default the risk is the same at
+## every age, and there is one observation, of no age group, with no data
+rel_igas <- parameter()
+n_igas_age <- parameter(1, type = "integer", constant = TRUE)
+igas_age_n_day <- parameter(1, type = "integer", constant = TRUE)
+igas_age_group <- parameter()
+igas_age_window <- parameter()
+dim(rel_igas) <- n_group
+dim(igas_age_group, new_igas_age_part) <- c(n_igas_age, n_group)
+dim(igas_age_window) <- c(n_igas_age, igas_age_n_day)
+dim(igas_age_count, new_igas_age_count) <- n_igas_age
+dim(igas_age_total, new_igas_age_total) <- n_igas_age
+dim(igas_age_share) <- n_igas_age
+
 ## Object dimensions
 
-dim(m)      <- c(n_group, n_group)
+dim(m, m_school, m_t) <- c(n_group, n_group)
 dim(lambda) <- c(n_group, n_group)
 dim(foi)   <- n_group
-dim(omega) <- n_group
+dim(omega_t) <- n_group
 dim(phi_S) <- n_group
 
 dim(U, U0) <- c(n_group, n_class)
@@ -576,3 +672,32 @@ obs_daily_pharyngitis_rate_65_74 ~ Normal(
 obs_daily_pharyngitis_rate_75 ~ Normal(
   daily_gas_pharyngitis_rate_75 / etiologic_fraction_75,
   k_gp / etiologic_fraction_75)
+
+## Studies of the share of pharyngitis that is GAS: the number of patients
+## positive for GAS, of those swabbed, in each study. The share in a study
+## varies around the model's share, as studies differ in setting, methods
+## and time, with variance rho_share * share * (1 - share); no study is then
+## more informative than a binomial sample of size 1 / rho_share. The share
+## is kept inside the unit interval, so that a model with more consultations
+## for GAS than were observed for any cause is very unlikely, not impossible.
+rho_share <- parameter(0.01)
+obs_study_positive <- data()
+study_tested <- data()
+dim(obs_study_positive, study_tested, study_prob) <- n_study
+study_prob[] <- min(max(study_share[i], 1e-6), 1 - 1e-6)
+obs_study_positive[] ~ BetaBinomial(
+  size = study_tested[i], prob = study_prob[i], rho = rho_share)
+
+## Invasive disease by age: the number of reported cases in the age groups
+## of each observation, of the number reported at all ages over the same
+## period. The proportion varies around the model's share (beta-binomial,
+## with variance rho_igas_age * share * (1 - share)), as for the studies
+## above. Only the age distribution is compared: the number of cases is
+## fitted through the weekly count at all ages.
+rho_igas_age <- parameter(0.01)
+obs_igas_age <- data()
+igas_age_size <- data()
+dim(obs_igas_age, igas_age_size, igas_age_prob) <- n_igas_age
+igas_age_prob[] <- min(max(igas_age_share[i], 1e-6), 1 - 1e-6)
+obs_igas_age[] ~ BetaBinomial(
+  size = igas_age_size[i], prob = igas_age_prob[i], rho = rho_igas_age)

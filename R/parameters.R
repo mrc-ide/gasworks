@@ -8,11 +8,24 @@
 
 check_gas_parameters <- function(pars, n_group = 1) {
   pars$n_class <- pars$n_class %||% 1
+  no_study <- no_study_parameters(n_group)
+  for (nm in names(no_study)) {
+    pars[[nm]] <- pars[[nm]] %||% no_study[[nm]]
+  }
+  pars$m_school <- pars$m_school %||% matrix(0, n_group, n_group)
+  pars$school_open <- pars$school_open %||% 1
+  pars$kappa_school <- pars$kappa_school %||% 0
+  no_igas <- no_igas_age_parameters(n_group)
+  for (nm in names(no_igas)) {
+    pars[[nm]] <- pars[[nm]] %||% no_igas[[nm]]
+  }
   with(pars, {
     assert_positive_integer(n_class, 1)
     assert_nonnegative(rel_susceptibility, n_class)
     assert_nonnegative(rel_symptoms, n_class)
     assert_unit_interval(p_S * rel_symptoms, n_class)
+    assert_nonnegative(rel_scarlet_fever, n_class)
+    assert_unit_interval(p_F * rel_scarlet_fever, n_class)
     assert_nonnegative(beta, 1)
     assert_nonnegative(sigma, 1)
     assert_positive(t_s, 1)
@@ -51,7 +64,28 @@ check_gas_parameters <- function(pars, n_group = 1) {
     assert_dim(m, c(n_group, n_group))
     assert_nonnegative(m)
     assert_nonnegative(r_age, 1)
-    assert_length(omega, n_group)
+    if (!is.matrix(omega) || nrow(omega) != n_group) {
+      stop("'omega' must be a matrix with a row for each age group")
+    }
+    assert_dim(m_school, c(n_group, n_group))
+    assert_nonnegative(m_school)
+    if (any(m_school > m)) {
+      stop("'m_school' must not be greater than 'm'")
+    }
+    assert_unit_interval(school_open)
+    assert_unit_interval(kappa_school, 1)
+    assert_nonnegative(rel_igas, n_group)
+    assert_positive_integer(n_igas_age, 1)
+    assert_positive_integer(igas_age_n_day, 1)
+    assert_dim(igas_age_group, c(n_igas_age, n_group))
+    assert_unit_interval(igas_age_group)
+    assert_dim(igas_age_window, c(n_igas_age, igas_age_n_day))
+    assert_unit_interval(igas_age_window)
+    assert_positive_integer(n_study, 1)
+    assert_dim(study_weight, c(n_study, n_group))
+    assert_unit_interval(study_weight)
+    assert_nonnegative(all_cause_rate, n_group)
+    assert_unit_interval(share_window)
   })
 }
 
@@ -125,16 +159,19 @@ no_gas_parameters <- function(n_group = 1) {
 ##'   * Partial immunity that accumulates with exposure. The population is
 ##'     divided into `n_class` exposure classes by the number of infections
 ##'     that each person has completed. Each completed infection (with or
-##'     without symptoms) multiplies susceptibility to infection by `eta_U`
-##'     and the probability that an infection is symptomatic by `eta_S`, up
-##'     to `n_class - 1` infections. The effect of each class can instead be
-##'     given directly, as vectors `rel_susceptibility` and `rel_symptoms`.
+##'     without symptoms) multiplies susceptibility to infection by `eta_U`,
+##'     the probability that an infection is symptomatic by `eta_S`, and
+##'     the probability that a symptomatic infection becomes scarlet fever
+##'     by `eta_F`, up to `n_class - 1` infections. The effect of each class
+##'     can instead be given directly, as vectors `rel_susceptibility`,
+##'     `rel_symptoms` and `rel_scarlet_fever`.
 ##'     The default, one class, has no partial immunity.
 ##'   * A period of complete immunity (lasting `delta_R` days on average)
 ##'     that follows every symptomatic infection, and a proportion `p_R` of
 ##'     asymptomatic infections. The default, a duration of zero, has none.
 ##' @param gas_pars A list of named model parameters. Those describing
-##'   immunity (`n_class`, `eta_U`, `eta_S`, `delta_R`, `p_R` and `prev_R`)
+##'   immunity (`n_class`, `eta_U`, `eta_S`, `eta_F`, `delta_R`, `p_R` and
+##'   `prev_R`)
 ##'   are optional.
 ##' @param initial_pars default NULL uses [initial_parameters()] to
 ##' calculate the starting position
@@ -147,6 +184,12 @@ model_parameters <- function(gas_pars, initial_pars = NULL,
   n_group <- n_group %||% (gas_pars$n_group  %||% 1)
   demographic_pars <- demographic_pars %||% demographic_parameters(n_group)
   pars <- c(demographic_pars, gas_pars)
+
+  ## the net rates of leaving the population can vary by day; rates that do
+  ## not are given as a vector, with a value for each age group
+  if (!is.matrix(pars$omega)) {
+    pars$omega <- matrix(pars$omega, ncol = 1)
+  }
 
   pars$exp_noise <- 1e6 # exponential noise parameter for observation dist
 
@@ -170,6 +213,8 @@ model_parameters <- function(gas_pars, initial_pars = NULL,
     exposure_effect(pars$eta_U %||% 1, pars$n_class)
   pars$rel_symptoms <- pars$rel_symptoms %||%
     exposure_effect(pars$eta_S %||% 1, pars$n_class)
+  pars$rel_scarlet_fever <- pars$rel_scarlet_fever %||%
+    exposure_effect(pars$eta_F %||% 1, pars$n_class)
   pars$delta_R <- pars$delta_R %||% 0
   pars$p_R <- pars$p_R %||% 0
   pars$prev_R <- pars$prev_R %||% rep(0, n_group)
@@ -179,6 +224,28 @@ model_parameters <- function(gas_pars, initial_pars = NULL,
   pars$k_hpr <- pars$k_hpr %||% 1
   pars$k_gp_sf <- pars$k_gp_sf %||% 1
   pars$gp_sf_background <- pars$gp_sf_background %||% 0
+
+  ## the etiologic fraction is only needed for fitting to the rates of
+  ## consultation for pharyngitis
+  pars$phi_S <- pars$phi_S %||% rep(1, n_group)
+
+  ## school holidays; by default they have no effect on contact
+  pars$m_school <- pars$m_school %||% matrix(0, n_group, n_group)
+  pars$school_open <- pars$school_open %||% 1
+  pars$kappa_school <- pars$kappa_school %||% 0
+
+  ## invasive disease by age; by default the same risk at every age, and
+  ## no observations
+  no_igas <- no_igas_age_parameters(n_group)
+  for (nm in names(no_igas)) {
+    pars[[nm]] <- pars[[nm]] %||% no_igas[[nm]]
+  }
+
+  ## studies of the share of pharyngitis that is GAS; by default none
+  no_study <- no_study_parameters(n_group)
+  for (nm in names(no_study)) {
+    pars[[nm]] <- pars[[nm]] %||% no_study[[nm]]
+  }
 
   initial_pars <- initial_pars %||% initial_parameters(pars)
   pars <- c(pars, initial_pars)

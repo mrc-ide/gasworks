@@ -6,9 +6,10 @@
 ## and work out how the population is spread between the classes at the
 ## start.
 
-## Effect of previous infections on susceptibility or on the probability of
-## symptoms, by exposure class: each completed infection multiplies it by
-## eta, so that the classes have 1, eta, eta^2, ...
+## Effect of previous infections on susceptibility, on the probability of
+## symptoms or on the probability of scarlet fever, by exposure class: each
+## completed infection multiplies it by eta, so that the classes have 1,
+## eta, eta^2, ...
 exposure_effect <- function(eta, n_class) {
   assert_unit_interval(eta, 1)
   eta^(seq_len(n_class) - 1)
@@ -48,7 +49,8 @@ exposure_effect <- function(eta, n_class) {
 ##' @param pars A list of model parameters containing `n_class`, `N0`,
 ##'   `prev_A`, `beta`, `m`, `theta_A`, `p_S`, `p_F`, `p_R`, the durations
 ##'   `delta_A`, `delta_E`, `delta_S`, `delta_P`, `delta_F` and `delta_R`,
-##'   `rel_susceptibility`, `rel_symptoms`, `alpha` and `r_age`
+##'   `rel_susceptibility`, `rel_symptoms`, `rel_scarlet_fever`, `alpha` and
+##'   `r_age`
 ##' @return A matrix with a row for each age group and a column for each
 ##'   exposure class, whose rows sum to 1
 ##' @export
@@ -66,13 +68,16 @@ initial_exposure <- function(pars) {
     return(matrix(1, n_group, 1))
   }
   s <- pars$rel_susceptibility
+  ## probability that an infection is symptomatic, and that a symptomatic
+  ## infection becomes scarlet fever, by class
   q <- pars$p_S * pars$rel_symptoms
+  p_F <- pars$p_F * pars$rel_scarlet_fever
 
   ## Mean time (in weeks) from infection to returning to the uninfected
   ## compartment, by class
   delta_R <- pars$delta_R
-  symptomatic <- pars$delta_E + (1 - pars$p_F) * pars$delta_S +
-    pars$p_F * (pars$delta_P + pars$delta_F) + delta_R
+  symptomatic <- pars$delta_E + (1 - p_F) * pars$delta_S +
+    p_F * (pars$delta_P + pars$delta_F) + delta_R
   asymptomatic <- pars$delta_A + pars$p_R * delta_R
   episode <- (q * symptomatic + (1 - q) * asymptomatic) / 7
 
@@ -81,23 +86,22 @@ initial_exposure <- function(pars) {
   inflow <- c(pars$alpha[[1]], pars$r_age * pars$N0[-n_group])
   turnover <- ifelse(pars$N0 > 0, inflow / pars$N0, 0)
 
-  ## Symptomatic infection accompanying carriage in a steady state: for each
-  ## carrier there are odds / delta_A symptomatic infections a day, where
-  ## odds are the odds that an infection is symptomatic, and each is
-  ## infectious for `infectious` days
-  infectious <- (1 - pars$p_F) * pars$delta_S + pars$p_F * pars$delta_P
+  ## Symptomatic infection accompanying carriage in a steady state. An
+  ## infection in class k leads to q * infectious days of infectious
+  ## symptoms on average, and to carriage with probability 1 - q. So for each
+  ## day of carriage there are `ratio / delta_A` days of infectious symptoms,
+  ## where `ratio` is the mean of the first over the mean of the second,
+  ## over the infections in an age group.
+  infectious <- (1 - p_F) * pars$delta_S + p_F * pars$delta_P
   carriage <- pars$prev_A
-  force_of_infection <- function(q_mean) {
-    odds <- q_mean / pmax(1 - q_mean, 1e-12)
-    prevalence <-
-      carriage * (pars$theta_A + odds * infectious / pars$delta_A)
-    pars$beta * c(pars$m %*% prevalence)
+  force_of_infection <- function(ratio) {
+    prevalence <- carriage * (pars$theta_A + ratio / pars$delta_A)
+    pars$beta * c(mean_contact(pars) %*% prevalence)
   }
 
-  ## Class distribution by age group given the mean probability that an
-  ## infection is symptomatic in each age group
-  distribution <- function(q_mean) {
-    foi <- force_of_infection(q_mean)
+  ## Class distribution by age group given that ratio in each age group
+  distribution <- function(ratio) {
+    foi <- force_of_infection(ratio)
     ret <- matrix(0, n_group, n_class)
     from_below <- c(1, rep(0, n_class - 1))
     for (i in seq_len(n_group)) {
@@ -108,22 +112,26 @@ initial_exposure <- function(pars) {
     ret
   }
 
-  ## Mean probability of symptoms over the infections in each age group
-  symptoms <- function(p) {
-    infections <- drop(p %*% s)
-    ifelse(infections > 0, drop(p %*% (s * q)) / infections, 0)
+  ## The ratio in each age group, given its class distribution (where every
+  ## infection is symptomatic, carriage does not arise from infection, and
+  ## the ratio is as large as can be represented)
+  symptomatic_days <- function(p) {
+    days <- drop(p %*% (s * q * infectious))
+    carriers <- drop(p %*% (s * (1 - q)))
+    ifelse(days > 0, days / pmax(carriers, days * 1e-12), 0)
   }
 
-  q_mean <- rep(q[[1]], n_group)
+  first_class <- cbind(rep(1, n_group), matrix(0, n_group, n_class - 1))
+  ratio <- symptomatic_days(first_class)
   for (iteration in seq_len(200)) {
-    q_next <- symptoms(distribution(q_mean))
-    converged <- max(abs(q_next - q_mean)) < 1e-12
-    q_mean <- (q_mean + q_next) / 2
+    ratio_next <- symptomatic_days(distribution(ratio))
+    converged <- max(abs(ratio_next - ratio)) <= 1e-12 * max(ratio, 1)
+    ratio <- (ratio + ratio_next) / 2
     if (converged) {
       break
     }
   }
-  distribution(q_mean)
+  distribution(ratio)
 }
 
 ## Stationary distribution between exposure classes of a group of people
@@ -212,4 +220,15 @@ seasonal_carriage <- function(time, sigma, t_s, delta_A) {
   k <- sigma / (w * delta_A)
   ## (scaled so that neither part overflows where carriage is very short)
   exp(k * (sin(w * (time - t_s)) - 1)) / besselI(k, 0, expon.scaled = TRUE)
+}
+
+## The contact matrix averaged over the school calendar: contacts made at
+## school are reduced by the proportion kappa_school on the days that
+## schools are closed (see the model)
+mean_contact <- function(pars) {
+  if (is.null(pars$m_school) || is.null(pars$school_open)) {
+    return(pars$m)
+  }
+  closed <- mean(1 - pars$school_open)
+  pars$m - (pars$kappa_school %||% 0) * closed * pars$m_school
 }

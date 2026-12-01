@@ -4,19 +4,31 @@
 \alias{helium_prepare_data}
 \title{Prepare particle filter data for the helium model}
 \usage{
-helium_prepare_data(data)
+helium_prepare_data(data, studies = NULL, igas_by_age = NULL)
 }
 \arguments{
 \item{data}{The data set to be used for the particle filter,
 This is essentially a \code{\link[=data.frame]{data.frame()}} with at least columns \code{model_week},
 along with the data used in \code{\link[=helium_compare]{helium_compare()}}.}
+
+\item{studies}{Optional studies of the share of pharyngitis that is GAS,
+as returned by \code{\link[=helium_studies]{helium_studies()}}. If given, the model is fitted to
+these and not to the weekly rates of consultation for pharyngitis; the
+\code{parameters} of the studies must then be included in the model
+parameters (as fixed parameters of \code{\link[=helium_packer]{helium_packer()}}).}
+
+\item{igas_by_age}{Optional counts of invasive disease by age, as
+returned by \code{\link[=helium_igas_by_age]{helium_igas_by_age()}}, whose age distribution the model is
+then fitted to; their \code{parameters} must likewise be included in the
+model parameters.}
 }
 \value{
 A \code{dust_filter_data} \code{\link[=data.frame]{data.frame()}} with a column \code{time} (in
 days), and one column for each data stream known to the \link{model}, prefixed
 with \code{obs_}. Data streams that the helium model is not fitted to are set
 to \code{NA}, as is the all-age pharyngitis rate in any week where rates by
-age are available.
+age are available. If \code{studies} are given, all rates of consultation for
+pharyngitis are set to \code{NA} and the studies are added at the last time.
 }
 \description{
 Prepare particle filter data for the helium model
