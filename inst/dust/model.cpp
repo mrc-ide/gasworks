@@ -39,7 +39,7 @@
 // [[dust2::parameter(k_R, type = "int", rank = 0, required = TRUE, constant = TRUE)]]
 // [[dust2::parameter(theta_A, type = "real_type", rank = 0, required = TRUE, constant = FALSE)]]
 // [[dust2::parameter(alpha, type = "real_type", rank = 1, required = TRUE, constant = FALSE)]]
-// [[dust2::parameter(omega, type = "real_type", rank = 1, required = TRUE, constant = FALSE)]]
+// [[dust2::parameter(omega, type = "real_type", rank = 2, required = TRUE, constant = FALSE)]]
 // [[dust2::parameter(r_age, type = "real_type", rank = 0, required = FALSE, constant = FALSE)]]
 // [[dust2::parameter(q_F, type = "real_type", rank = 1, required = TRUE, constant = FALSE)]]
 // [[dust2::parameter(phi_S, type = "real_type", rank = 1, required = TRUE, constant = FALSE)]]
@@ -50,12 +50,18 @@
 // [[dust2::parameter(study_weight, type = "real_type", rank = 2, required = TRUE, constant = FALSE)]]
 // [[dust2::parameter(all_cause_rate, type = "real_type", rank = 1, required = TRUE, constant = FALSE)]]
 // [[dust2::parameter(share_window, type = "real_type", rank = 1, required = TRUE, constant = FALSE)]]
+// [[dust2::parameter(rel_igas, type = "real_type", rank = 1, required = TRUE, constant = FALSE)]]
+// [[dust2::parameter(n_igas_age, type = "int", rank = 0, required = FALSE, constant = TRUE)]]
+// [[dust2::parameter(igas_age_n_day, type = "int", rank = 0, required = FALSE, constant = TRUE)]]
+// [[dust2::parameter(igas_age_group, type = "real_type", rank = 2, required = TRUE, constant = FALSE)]]
+// [[dust2::parameter(igas_age_window, type = "real_type", rank = 2, required = TRUE, constant = FALSE)]]
 // [[dust2::parameter(exp_noise, type = "real_type", rank = 0, required = FALSE, constant = FALSE)]]
 // [[dust2::parameter(k_gp, type = "real_type", rank = 0, required = TRUE, constant = FALSE)]]
 // [[dust2::parameter(k_hpr, type = "real_type", rank = 0, required = TRUE, constant = FALSE)]]
 // [[dust2::parameter(k_gp_sf, type = "real_type", rank = 0, required = FALSE, constant = FALSE)]]
 // [[dust2::parameter(gp_sf_background, type = "real_type", rank = 0, required = FALSE, constant = FALSE)]]
 // [[dust2::parameter(rho_share, type = "real_type", rank = 0, required = FALSE, constant = FALSE)]]
+// [[dust2::parameter(rho_igas_age, type = "real_type", rank = 0, required = FALSE, constant = FALSE)]]
 class model {
 public:
   model() = delete;
@@ -67,12 +73,13 @@ public:
         dust2::packing state;
       } packing;
       struct {
-        std::array<size_t, 51> state;
+        std::array<size_t, 54> state;
       } offset;
     } odin;
     struct dim_type {
       dust2::array::dimensions<1> rel_susceptibility;
       dust2::array::dimensions<1> alpha;
+      dust2::array::dimensions<2> omega;
       dust2::array::dimensions<1> q_F;
       dust2::array::dimensions<1> school_open;
       dust2::array::dimensions<1> share_window;
@@ -82,10 +89,16 @@ public:
       dust2::array::dimensions<1> cum_person_days;
       dust2::array::dimensions<2> study_gas_part;
       dust2::array::dimensions<1> study_gas;
+      dust2::array::dimensions<1> rel_igas;
+      dust2::array::dimensions<2> igas_age_group;
+      dust2::array::dimensions<2> igas_age_window;
+      dust2::array::dimensions<1> igas_age_count;
+      dust2::array::dimensions<1> igas_age_total;
+      dust2::array::dimensions<1> igas_age_share;
       dust2::array::dimensions<2> m;
       dust2::array::dimensions<2> lambda;
       dust2::array::dimensions<1> foi;
-      dust2::array::dimensions<1> omega;
+      dust2::array::dimensions<1> omega_t;
       dust2::array::dimensions<1> phi_S;
       dust2::array::dimensions<2> U;
       dust2::array::dimensions<3> A;
@@ -126,6 +139,7 @@ public:
       dust2::array::dimensions<1> new_scarlet_fever_inc_by_group;
       dust2::array::dimensions<1> weighted_phi_S;
       dust2::array::dimensions<1> obs_study_positive;
+      dust2::array::dimensions<1> obs_igas_age;
     } dim;
     int n_group;
     int n_class;
@@ -154,14 +168,18 @@ public:
     real_type r_age;
     real_type kappa_school;
     int n_study;
+    int n_igas_age;
+    int igas_age_n_day;
     real_type exp_noise;
     real_type k_gp;
     real_type k_hpr;
     real_type k_gp_sf;
     real_type gp_sf_background;
     real_type rho_share;
+    real_type rho_igas_age;
     real_type use_R;
     std::vector<real_type> alpha;
+    std::vector<real_type> omega;
     std::vector<real_type> q_F;
     std::vector<real_type> school_open;
     std::vector<real_type> share_window;
@@ -181,15 +199,18 @@ public:
     std::vector<real_type> F0;
     std::vector<real_type> R0;
     std::vector<real_type> m;
-    std::vector<real_type> omega;
     std::vector<real_type> phi_S;
     std::vector<real_type> m_school;
     std::vector<real_type> study_weight;
     std::vector<real_type> all_cause_rate;
+    std::vector<real_type> rel_igas;
+    std::vector<real_type> igas_age_group;
+    std::vector<real_type> igas_age_window;
     std::vector<real_type> N0_class;
     std::vector<real_type> N0_group;
   };
   struct internal_state {
+    std::vector<real_type> omega_t;
     std::vector<real_type> w;
     std::vector<real_type> n_Ui;
     std::vector<real_type> n_Ai;
@@ -246,17 +267,21 @@ public:
     std::vector<real_type> gas_F;
     std::vector<real_type> new_gas_pharyngitis_inc_by_group;
     std::vector<real_type> new_cum_gas_pharyngitis;
+    std::vector<real_type> new_igas_age_part;
+    std::vector<real_type> new_igas_age_total;
     std::vector<real_type> n_UE;
     std::vector<real_type> n_return;
     std::vector<real_type> gas_S;
     std::vector<real_type> gas_R;
     std::vector<real_type> study_gas_part;
+    std::vector<real_type> new_igas_age_count;
     std::vector<real_type> n_UA;
     std::vector<real_type> gas_U;
     std::vector<real_type> gas_E;
     std::vector<real_type> study_gas;
     std::vector<real_type> gas_A;
     std::vector<real_type> study_prob;
+    std::vector<real_type> igas_age_prob;
   };
   struct data_type {
     real_type obs_scarlet_fever_cases;
@@ -291,6 +316,8 @@ public:
     real_type obs_daily_pharyngitis_rate_75;
     std::vector<real_type> obs_study_positive;
     std::vector<real_type> study_tested;
+    std::vector<real_type> obs_igas_age;
+    std::vector<real_type> igas_age_size;
   };
   static dust2::packing packing_state(const shared_state& shared) {
     return shared.odin.packing.state;
@@ -322,22 +349,28 @@ public:
     const int k_R = dust2::r::read_int(parameters, "k_R");
     const real_type theta_A = dust2::r::read_real(parameters, "theta_A");
     dim.alpha = dust2::r::read_dimensions<1>(parameters, "alpha");
+    dim.omega = dust2::r::read_dimensions<2>(parameters, "omega");
     const real_type r_age = dust2::r::read_real(parameters, "r_age", 0);
     dim.q_F = dust2::r::read_dimensions<1>(parameters, "q_F");
     dim.school_open = dust2::r::read_dimensions<1>(parameters, "school_open");
     const real_type kappa_school = dust2::r::read_real(parameters, "kappa_school", 0);
     const int n_study = dust2::r::read_int(parameters, "n_study", 1);
     dim.share_window = dust2::r::read_dimensions<1>(parameters, "share_window");
+    const int n_igas_age = dust2::r::read_int(parameters, "n_igas_age", 1);
+    const int igas_age_n_day = dust2::r::read_int(parameters, "igas_age_n_day", 1);
     const real_type exp_noise = dust2::r::read_real(parameters, "exp_noise", 1e+06);
     const real_type k_gp = dust2::r::read_real(parameters, "k_gp");
     const real_type k_hpr = dust2::r::read_real(parameters, "k_hpr");
     const real_type k_gp_sf = dust2::r::read_real(parameters, "k_gp_sf", 1);
     const real_type gp_sf_background = dust2::r::read_real(parameters, "gp_sf_background", 0);
     const real_type rho_share = dust2::r::read_real(parameters, "rho_share", static_cast<real_type>(0.01));
+    const real_type rho_igas_age = dust2::r::read_real(parameters, "rho_igas_age", static_cast<real_type>(0.01));
     dim.rel_susceptibility.set({static_cast<size_t>(n_class)});
     const real_type use_R = (delta_R > 0 ? 1 : 0);
     std::vector<real_type> alpha(dim.alpha.size);
     dust2::r::read_real_array(parameters, dim.alpha, alpha.data(), "alpha", true);
+    std::vector<real_type> omega(dim.omega.size);
+    dust2::r::read_real_array(parameters, dim.omega, omega.data(), "omega", true);
     std::vector<real_type> q_F(dim.q_F.size);
     dust2::r::read_real_array(parameters, dim.q_F, q_F.data(), "q_F", true);
     std::vector<real_type> school_open(dim.school_open.size);
@@ -350,10 +383,16 @@ public:
     dim.cum_person_days.set({static_cast<size_t>(n_group)});
     dim.study_gas_part.set({static_cast<size_t>(n_study), static_cast<size_t>(n_group)});
     dim.study_gas.set({static_cast<size_t>(n_study)});
+    dim.rel_igas.set({static_cast<size_t>(n_group)});
+    dim.igas_age_group.set({static_cast<size_t>(n_igas_age), static_cast<size_t>(n_group)});
+    dim.igas_age_window.set({static_cast<size_t>(n_igas_age), static_cast<size_t>(igas_age_n_day)});
+    dim.igas_age_count.set({static_cast<size_t>(n_igas_age)});
+    dim.igas_age_total.set({static_cast<size_t>(n_igas_age)});
+    dim.igas_age_share.set({static_cast<size_t>(n_igas_age)});
     dim.m.set({static_cast<size_t>(n_group), static_cast<size_t>(n_group)});
     dim.lambda.set({static_cast<size_t>(n_group), static_cast<size_t>(n_group)});
     dim.foi.set({static_cast<size_t>(n_group)});
-    dim.omega.set({static_cast<size_t>(n_group)});
+    dim.omega_t.set({static_cast<size_t>(n_group)});
     dim.phi_S.set({static_cast<size_t>(n_group)});
     dim.U.set({static_cast<size_t>(n_group), static_cast<size_t>(n_class)});
     dim.A.set({static_cast<size_t>(n_group), static_cast<size_t>(n_class), static_cast<size_t>(k_A)});
@@ -394,6 +433,7 @@ public:
     dim.new_scarlet_fever_inc_by_group.set({static_cast<size_t>(n_group)});
     dim.weighted_phi_S.set({static_cast<size_t>(n_group)});
     dim.obs_study_positive.set({static_cast<size_t>(n_study)});
+    dim.obs_igas_age.set({static_cast<size_t>(n_igas_age)});
     std::vector<real_type> rel_susceptibility(dim.rel_susceptibility.size);
     dust2::r::read_real_array(parameters, dim.rel_susceptibility, rel_susceptibility.data(), "rel_susceptibility", true);
     std::vector<real_type> rel_symptoms(dim.rel_susceptibility.size);
@@ -436,8 +476,6 @@ public:
     dust2::r::read_real_array(parameters, dim.R, R0.data(), "R0", true);
     std::vector<real_type> m(dim.m.size);
     dust2::r::read_real_array(parameters, dim.m, m.data(), "m", true);
-    std::vector<real_type> omega(dim.omega.size);
-    dust2::r::read_real_array(parameters, dim.omega, omega.data(), "omega", true);
     std::vector<real_type> phi_S(dim.phi_S.size);
     dust2::r::read_real_array(parameters, dim.phi_S, phi_S.data(), "phi_S", true);
     std::vector<real_type> m_school(dim.m.size);
@@ -446,6 +484,12 @@ public:
     dust2::r::read_real_array(parameters, dim.study_weight, study_weight.data(), "study_weight", true);
     std::vector<real_type> all_cause_rate(dim.all_cause_rate.size);
     dust2::r::read_real_array(parameters, dim.all_cause_rate, all_cause_rate.data(), "all_cause_rate", true);
+    std::vector<real_type> rel_igas(dim.rel_igas.size);
+    dust2::r::read_real_array(parameters, dim.rel_igas, rel_igas.data(), "rel_igas", true);
+    std::vector<real_type> igas_age_group(dim.igas_age_group.size);
+    dust2::r::read_real_array(parameters, dim.igas_age_group, igas_age_group.data(), "igas_age_group", true);
+    std::vector<real_type> igas_age_window(dim.igas_age_window.size);
+    dust2::r::read_real_array(parameters, dim.igas_age_window, igas_age_window.data(), "igas_age_window", true);
     std::vector<real_type> N0_class(dim.N0_class.size);
     for (size_t i = 1; i <= dim.N0_class.dim[0]; ++i) {
       for (size_t j = 1; j <= dim.N0_class.dim[1]; ++j) {
@@ -508,12 +552,16 @@ public:
       {"scarlet_fever_inc_by_group", std::vector<size_t>(dim.scarlet_fever_inc_by_group.dim.begin(), dim.scarlet_fever_inc_by_group.dim.end())},
       {"cum_gas_pharyngitis", std::vector<size_t>(dim.cum_gas_pharyngitis.dim.begin(), dim.cum_gas_pharyngitis.dim.end())},
       {"cum_person_days", std::vector<size_t>(dim.cum_person_days.dim.begin(), dim.cum_person_days.dim.end())},
-      {"study_share", std::vector<size_t>(dim.study_gas.dim.begin(), dim.study_gas.dim.end())}
+      {"study_share", std::vector<size_t>(dim.study_gas.dim.begin(), dim.study_gas.dim.end())},
+      {"igas_age_count", std::vector<size_t>(dim.igas_age_count.dim.begin(), dim.igas_age_count.dim.end())},
+      {"igas_age_total", std::vector<size_t>(dim.igas_age_total.dim.begin(), dim.igas_age_total.dim.end())},
+      {"igas_age_share", std::vector<size_t>(dim.igas_age_share.dim.begin(), dim.igas_age_share.dim.end())}
     };
     odin.packing.state.copy_offset(odin.offset.state.begin());
-    return shared_state{odin, dim, n_group, n_class, beta, sigma, t0, t_s, p_S, p_R, p_I, p_F, p_T, delta_A, delta_E, delta_S, delta_P, delta_F, delta_R, k_A, k_E, k_S, k_P, k_F, k_R, theta_A, r_age, kappa_school, n_study, exp_noise, k_gp, k_hpr, k_gp_sf, gp_sf_background, rho_share, use_R, alpha, q_F, school_open, share_window, rel_susceptibility, rel_symptoms, rel_scarlet_fever, r_A, r_E, r_S, r_P, r_F, U0, A0, E0, S0, P0, F0, R0, m, omega, phi_S, m_school, study_weight, all_cause_rate, N0_class, N0_group};
+    return shared_state{odin, dim, n_group, n_class, beta, sigma, t0, t_s, p_S, p_R, p_I, p_F, p_T, delta_A, delta_E, delta_S, delta_P, delta_F, delta_R, k_A, k_E, k_S, k_P, k_F, k_R, theta_A, r_age, kappa_school, n_study, n_igas_age, igas_age_n_day, exp_noise, k_gp, k_hpr, k_gp_sf, gp_sf_background, rho_share, rho_igas_age, use_R, alpha, omega, q_F, school_open, share_window, rel_susceptibility, rel_symptoms, rel_scarlet_fever, r_A, r_E, r_S, r_P, r_F, U0, A0, E0, S0, P0, F0, R0, m, phi_S, m_school, study_weight, all_cause_rate, rel_igas, igas_age_group, igas_age_window, N0_class, N0_group};
   }
   static internal_state build_internal(const shared_state& shared) {
+    std::vector<real_type> omega_t(shared.dim.omega_t.size);
     std::vector<real_type> w(shared.dim.w.size);
     std::vector<real_type> n_Ui(shared.dim.n_U.size);
     std::vector<real_type> n_Ai(shared.dim.n_A.size);
@@ -570,18 +618,22 @@ public:
     std::vector<real_type> gas_F(shared.dim.n_F.size);
     std::vector<real_type> new_gas_pharyngitis_inc_by_group(shared.dim.new_gas_pharyngitis_inc_by_group.size);
     std::vector<real_type> new_cum_gas_pharyngitis(shared.dim.cum_gas_pharyngitis.size);
+    std::vector<real_type> new_igas_age_part(shared.dim.igas_age_group.size);
+    std::vector<real_type> new_igas_age_total(shared.dim.igas_age_total.size);
     std::vector<real_type> n_UE(shared.dim.n_UE.size);
     std::vector<real_type> n_return(shared.dim.n_xR.size);
     std::vector<real_type> gas_S(shared.dim.n_S.size);
     std::vector<real_type> gas_R(shared.dim.n_R.size);
     std::vector<real_type> study_gas_part(shared.dim.study_gas_part.size);
+    std::vector<real_type> new_igas_age_count(shared.dim.igas_age_count.size);
     std::vector<real_type> n_UA(shared.dim.n_UE.size);
     std::vector<real_type> gas_U(shared.dim.n_U.size);
     std::vector<real_type> gas_E(shared.dim.n_E.size);
     std::vector<real_type> study_gas(shared.dim.study_gas.size);
     std::vector<real_type> gas_A(shared.dim.n_A.size);
     std::vector<real_type> study_prob(shared.dim.obs_study_positive.size);
-    return internal_state{w, n_Ui, n_Ai, n_Ei, n_Si, n_Pi, n_Fi, n_Ri, weighted_phi_S, new_cum_person_days, m_t, n_xU, n_Ux, n_Ax, n_Ex, n_Sx, n_Px, n_Fx, n_Rx, n_Nx, study_all_part, lambda, dem_U, dem_A, dem_E, dem_S, dem_P, dem_F, dem_R, dem_N, study_all, foi, n_A, n_E, n_S, n_P, n_F, n_R, r_U, r_I, n_AR, n_EP, n_SR, n_PF, n_FR, n_RU, new_scarlet_fever_inc_by_group, n_U, n_I, n_AU, n_ES, n_xR, gas_P, gas_F, new_gas_pharyngitis_inc_by_group, new_cum_gas_pharyngitis, n_UE, n_return, gas_S, gas_R, study_gas_part, n_UA, gas_U, gas_E, study_gas, gas_A, study_prob};
+    std::vector<real_type> igas_age_prob(shared.dim.obs_igas_age.size);
+    return internal_state{omega_t, w, n_Ui, n_Ai, n_Ei, n_Si, n_Pi, n_Fi, n_Ri, weighted_phi_S, new_cum_person_days, m_t, n_xU, n_Ux, n_Ax, n_Ex, n_Sx, n_Px, n_Fx, n_Rx, n_Nx, study_all_part, lambda, dem_U, dem_A, dem_E, dem_S, dem_P, dem_F, dem_R, dem_N, study_all, foi, n_A, n_E, n_S, n_P, n_F, n_R, r_U, r_I, n_AR, n_EP, n_SR, n_PF, n_FR, n_RU, new_scarlet_fever_inc_by_group, n_U, n_I, n_AU, n_ES, n_xR, gas_P, gas_F, new_gas_pharyngitis_inc_by_group, new_cum_gas_pharyngitis, new_igas_age_part, new_igas_age_total, n_UE, n_return, gas_S, gas_R, study_gas_part, new_igas_age_count, n_UA, gas_U, gas_E, study_gas, gas_A, study_prob, igas_age_prob};
   }
   static data_type build_data(cpp11::list data, const shared_state& shared) {
     auto obs_scarlet_fever_cases = dust2::r::read_real(data, "obs_scarlet_fever_cases", NA_REAL);
@@ -618,7 +670,11 @@ public:
     dust2::r::read_real_array(data, shared.dim.obs_study_positive, obs_study_positive.data(), "obs_study_positive", true);
     auto study_tested = std::vector<real_type>(shared.dim.obs_study_positive.size);
     dust2::r::read_real_array(data, shared.dim.obs_study_positive, study_tested.data(), "study_tested", true);
-    return data_type{obs_scarlet_fever_cases, obs_igas_inc, obs_daily_scarlet_fever_rate, obs_daily_scarlet_fever_rate_04, obs_daily_scarlet_fever_rate_05_14, obs_daily_scarlet_fever_rate_15_44, obs_daily_scarlet_fever_rate_45_64, obs_daily_scarlet_fever_rate_65_74, obs_daily_scarlet_fever_rate_75, obs_scarlet_fever_consultations, gp_exposure, obs_scarlet_fever_consultations_04, gp_exposure_04, obs_scarlet_fever_consultations_05_14, gp_exposure_05_14, obs_scarlet_fever_consultations_15_44, gp_exposure_15_44, obs_scarlet_fever_consultations_45_64, gp_exposure_45_64, obs_scarlet_fever_consultations_65_74, gp_exposure_65_74, obs_scarlet_fever_consultations_75, gp_exposure_75, obs_daily_pharyngitis_rate, obs_daily_pharyngitis_rate_04, obs_daily_pharyngitis_rate_05_14, obs_daily_pharyngitis_rate_15_44, obs_daily_pharyngitis_rate_45_64, obs_daily_pharyngitis_rate_65_74, obs_daily_pharyngitis_rate_75, obs_study_positive, study_tested};
+    auto obs_igas_age = std::vector<real_type>(shared.dim.obs_igas_age.size);
+    dust2::r::read_real_array(data, shared.dim.obs_igas_age, obs_igas_age.data(), "obs_igas_age", true);
+    auto igas_age_size = std::vector<real_type>(shared.dim.obs_igas_age.size);
+    dust2::r::read_real_array(data, shared.dim.obs_igas_age, igas_age_size.data(), "igas_age_size", true);
+    return data_type{obs_scarlet_fever_cases, obs_igas_inc, obs_daily_scarlet_fever_rate, obs_daily_scarlet_fever_rate_04, obs_daily_scarlet_fever_rate_05_14, obs_daily_scarlet_fever_rate_15_44, obs_daily_scarlet_fever_rate_45_64, obs_daily_scarlet_fever_rate_65_74, obs_daily_scarlet_fever_rate_75, obs_scarlet_fever_consultations, gp_exposure, obs_scarlet_fever_consultations_04, gp_exposure_04, obs_scarlet_fever_consultations_05_14, gp_exposure_05_14, obs_scarlet_fever_consultations_15_44, gp_exposure_15_44, obs_scarlet_fever_consultations_45_64, gp_exposure_45_64, obs_scarlet_fever_consultations_65_74, gp_exposure_65_74, obs_scarlet_fever_consultations_75, gp_exposure_75, obs_daily_pharyngitis_rate, obs_daily_pharyngitis_rate_04, obs_daily_pharyngitis_rate_05_14, obs_daily_pharyngitis_rate_15_44, obs_daily_pharyngitis_rate_45_64, obs_daily_pharyngitis_rate_65_74, obs_daily_pharyngitis_rate_75, obs_study_positive, study_tested, obs_igas_age, igas_age_size};
   }
   static void update_shared(cpp11::list parameters, shared_state& shared) {
     shared.beta = dust2::r::read_real(parameters, "beta", shared.beta);
@@ -645,8 +701,10 @@ public:
     shared.k_gp_sf = dust2::r::read_real(parameters, "k_gp_sf", shared.k_gp_sf);
     shared.gp_sf_background = dust2::r::read_real(parameters, "gp_sf_background", shared.gp_sf_background);
     shared.rho_share = dust2::r::read_real(parameters, "rho_share", shared.rho_share);
+    shared.rho_igas_age = dust2::r::read_real(parameters, "rho_igas_age", shared.rho_igas_age);
     shared.use_R = (shared.delta_R > 0 ? 1 : 0);
     dust2::r::read_real_array(parameters, shared.dim.alpha, shared.alpha.data(), "alpha", false);
+    dust2::r::read_real_array(parameters, shared.dim.omega, shared.omega.data(), "omega", false);
     dust2::r::read_real_array(parameters, shared.dim.q_F, shared.q_F.data(), "q_F", false);
     dust2::r::read_real_array(parameters, shared.dim.school_open, shared.school_open.data(), "school_open", false);
     dust2::r::read_real_array(parameters, shared.dim.share_window, shared.share_window.data(), "share_window", false);
@@ -676,11 +734,13 @@ public:
     dust2::r::read_real_array(parameters, shared.dim.F, shared.F0.data(), "F0", false);
     dust2::r::read_real_array(parameters, shared.dim.R, shared.R0.data(), "R0", false);
     dust2::r::read_real_array(parameters, shared.dim.m, shared.m.data(), "m", false);
-    dust2::r::read_real_array(parameters, shared.dim.omega, shared.omega.data(), "omega", false);
     dust2::r::read_real_array(parameters, shared.dim.phi_S, shared.phi_S.data(), "phi_S", false);
     dust2::r::read_real_array(parameters, shared.dim.m, shared.m_school.data(), "m_school", false);
     dust2::r::read_real_array(parameters, shared.dim.study_weight, shared.study_weight.data(), "study_weight", false);
     dust2::r::read_real_array(parameters, shared.dim.all_cause_rate, shared.all_cause_rate.data(), "all_cause_rate", false);
+    dust2::r::read_real_array(parameters, shared.dim.rel_igas, shared.rel_igas.data(), "rel_igas", false);
+    dust2::r::read_real_array(parameters, shared.dim.igas_age_group, shared.igas_age_group.data(), "igas_age_group", false);
+    dust2::r::read_real_array(parameters, shared.dim.igas_age_window, shared.igas_age_window.data(), "igas_age_window", false);
     for (size_t i = 1; i <= shared.dim.N0_class.dim[0]; ++i) {
       for (size_t j = 1; j <= shared.dim.N0_class.dim[1]; ++j) {
         shared.N0_class[i - 1 + (j - 1) * shared.dim.N0_class.mult[1]] = shared.U0[i - 1 + (j - 1) * shared.dim.U.mult[1]] + dust2::array::sum<real_type>(shared.A0.data(), shared.dim.A, {i - 1, i - 1}, {j - 1, j - 1}, {0, shared.dim.A.dim[2] - 1}) + dust2::array::sum<real_type>(shared.E0.data(), shared.dim.E, {i - 1, i - 1}, {j - 1, j - 1}, {0, shared.dim.E.dim[2] - 1}) + dust2::array::sum<real_type>(shared.S0.data(), shared.dim.S, {i - 1, i - 1}, {j - 1, j - 1}, {0, shared.dim.S.dim[2] - 1}) + dust2::array::sum<real_type>(shared.P0.data(), shared.dim.P, {i - 1, i - 1}, {j - 1, j - 1}, {0, shared.dim.P.dim[2] - 1}) + dust2::array::sum<real_type>(shared.F0.data(), shared.dim.F, {i - 1, i - 1}, {j - 1, j - 1}, {0, shared.dim.F.dim[2] - 1}) + dust2::array::sum<real_type>(shared.R0.data(), shared.dim.R, {i - 1, i - 1}, {j - 1, j - 1}, {0, shared.dim.R.dim[2] - 1});
@@ -776,6 +836,15 @@ public:
     for (size_t i = 1; i <= shared.dim.study_gas.size; ++i) {
       state[i - 1 + shared.odin.offset.state[50]] = 0;
     }
+    for (size_t i = 1; i <= shared.dim.igas_age_count.size; ++i) {
+      state[i - 1 + shared.odin.offset.state[51]] = 0;
+    }
+    for (size_t i = 1; i <= shared.dim.igas_age_total.size; ++i) {
+      state[i - 1 + shared.odin.offset.state[52]] = 0;
+    }
+    for (size_t i = 1; i <= shared.dim.igas_age_share.size; ++i) {
+      state[i - 1 + shared.odin.offset.state[53]] = 0;
+    }
     state[7] = 0;
     state[8] = 0;
     state[9] = 0;
@@ -822,10 +891,16 @@ public:
     const auto net_leavers_inc = state[6];
     const auto * cum_gas_pharyngitis = state + shared.odin.offset.state[48];
     const auto * cum_person_days = state + shared.odin.offset.state[49];
+    const auto * igas_age_count = state + shared.odin.offset.state[51];
+    const auto * igas_age_total = state + shared.odin.offset.state[52];
     const auto beta_t = state[7];
     const real_type dt_week = dt / 7;
+    const real_type igas_age_t = (time < 0 ? 0 : monty::math::min<real_type>(static_cast<int>(time) + 1, shared.igas_age_n_day));
     const real_type p_leave_R = (shared.delta_R > 0 ? 1 - monty::math::exp<real_type>(-shared.k_R / shared.delta_R * dt) : 1);
     const real_type alpha_t = shared.alpha[monty::math::max<int>(1, monty::math::min<int>(static_cast<int>(time) + 1, shared.dim.alpha.size)) - 1];
+    for (size_t i = 1; i <= shared.dim.omega_t.size; ++i) {
+      internal.omega_t[i - 1] = shared.omega[i - 1 + (monty::math::max<int>(1, monty::math::min<int>(static_cast<int>(time) + 1, shared.dim.omega.dim[1])) - 1) * shared.dim.omega.mult[1]];
+    }
     const real_type q_F_t = shared.q_F[monty::math::max<int>(1, monty::math::min<int>(static_cast<int>(time) + 1, shared.dim.q_F.size)) - 1];
     for (size_t i = 1; i <= shared.dim.w.size; ++i) {
       internal.w[i - 1] = N[i - 1] / 1e+05 * 7;
@@ -893,48 +968,48 @@ public:
     internal.n_xU[0] = monty::math::round<real_type>(alpha_t * dt_week);
     for (size_t i = 1; i <= shared.dim.n_U.dim[0]; ++i) {
       for (size_t j = 1; j <= shared.dim.n_U.dim[1]; ++j) {
-        internal.n_Ux[i - 1 + (j - 1) * shared.dim.n_U.mult[1]] = monty::math::round<real_type>(U[i - 1 + (j - 1) * shared.dim.U.mult[1]] * shared.omega[i - 1] * dt_week);
+        internal.n_Ux[i - 1 + (j - 1) * shared.dim.n_U.mult[1]] = monty::math::round<real_type>(U[i - 1 + (j - 1) * shared.dim.U.mult[1]] * internal.omega_t[i - 1] * dt_week);
       }
     }
     for (size_t i = 1; i <= shared.dim.n_A.dim[0]; ++i) {
       for (size_t j = 1; j <= shared.dim.n_A.dim[1]; ++j) {
         for (size_t k = 1; k <= shared.dim.n_A.dim[2]; ++k) {
-          internal.n_Ax[i - 1 + (j - 1) * shared.dim.n_A.mult[1] + (k - 1) * shared.dim.n_A.mult[2]] = monty::math::round<real_type>(A[i - 1 + (j - 1) * shared.dim.A.mult[1] + (k - 1) * shared.dim.A.mult[2]] * shared.omega[i - 1] * dt_week);
+          internal.n_Ax[i - 1 + (j - 1) * shared.dim.n_A.mult[1] + (k - 1) * shared.dim.n_A.mult[2]] = monty::math::round<real_type>(A[i - 1 + (j - 1) * shared.dim.A.mult[1] + (k - 1) * shared.dim.A.mult[2]] * internal.omega_t[i - 1] * dt_week);
         }
       }
     }
     for (size_t i = 1; i <= shared.dim.n_E.dim[0]; ++i) {
       for (size_t j = 1; j <= shared.dim.n_E.dim[1]; ++j) {
         for (size_t k = 1; k <= shared.dim.n_E.dim[2]; ++k) {
-          internal.n_Ex[i - 1 + (j - 1) * shared.dim.n_E.mult[1] + (k - 1) * shared.dim.n_E.mult[2]] = monty::math::round<real_type>(E[i - 1 + (j - 1) * shared.dim.E.mult[1] + (k - 1) * shared.dim.E.mult[2]] * shared.omega[i - 1] * dt_week);
+          internal.n_Ex[i - 1 + (j - 1) * shared.dim.n_E.mult[1] + (k - 1) * shared.dim.n_E.mult[2]] = monty::math::round<real_type>(E[i - 1 + (j - 1) * shared.dim.E.mult[1] + (k - 1) * shared.dim.E.mult[2]] * internal.omega_t[i - 1] * dt_week);
         }
       }
     }
     for (size_t i = 1; i <= shared.dim.n_S.dim[0]; ++i) {
       for (size_t j = 1; j <= shared.dim.n_S.dim[1]; ++j) {
         for (size_t k = 1; k <= shared.dim.n_S.dim[2]; ++k) {
-          internal.n_Sx[i - 1 + (j - 1) * shared.dim.n_S.mult[1] + (k - 1) * shared.dim.n_S.mult[2]] = monty::math::round<real_type>(S[i - 1 + (j - 1) * shared.dim.S.mult[1] + (k - 1) * shared.dim.S.mult[2]] * shared.omega[i - 1] * dt_week);
+          internal.n_Sx[i - 1 + (j - 1) * shared.dim.n_S.mult[1] + (k - 1) * shared.dim.n_S.mult[2]] = monty::math::round<real_type>(S[i - 1 + (j - 1) * shared.dim.S.mult[1] + (k - 1) * shared.dim.S.mult[2]] * internal.omega_t[i - 1] * dt_week);
         }
       }
     }
     for (size_t i = 1; i <= shared.dim.n_P.dim[0]; ++i) {
       for (size_t j = 1; j <= shared.dim.n_P.dim[1]; ++j) {
         for (size_t k = 1; k <= shared.dim.n_P.dim[2]; ++k) {
-          internal.n_Px[i - 1 + (j - 1) * shared.dim.n_P.mult[1] + (k - 1) * shared.dim.n_P.mult[2]] = monty::math::round<real_type>(P[i - 1 + (j - 1) * shared.dim.P.mult[1] + (k - 1) * shared.dim.P.mult[2]] * shared.omega[i - 1] * dt_week);
+          internal.n_Px[i - 1 + (j - 1) * shared.dim.n_P.mult[1] + (k - 1) * shared.dim.n_P.mult[2]] = monty::math::round<real_type>(P[i - 1 + (j - 1) * shared.dim.P.mult[1] + (k - 1) * shared.dim.P.mult[2]] * internal.omega_t[i - 1] * dt_week);
         }
       }
     }
     for (size_t i = 1; i <= shared.dim.n_F.dim[0]; ++i) {
       for (size_t j = 1; j <= shared.dim.n_F.dim[1]; ++j) {
         for (size_t k = 1; k <= shared.dim.n_F.dim[2]; ++k) {
-          internal.n_Fx[i - 1 + (j - 1) * shared.dim.n_F.mult[1] + (k - 1) * shared.dim.n_F.mult[2]] = monty::math::round<real_type>(F[i - 1 + (j - 1) * shared.dim.F.mult[1] + (k - 1) * shared.dim.F.mult[2]] * shared.omega[i - 1] * dt_week);
+          internal.n_Fx[i - 1 + (j - 1) * shared.dim.n_F.mult[1] + (k - 1) * shared.dim.n_F.mult[2]] = monty::math::round<real_type>(F[i - 1 + (j - 1) * shared.dim.F.mult[1] + (k - 1) * shared.dim.F.mult[2]] * internal.omega_t[i - 1] * dt_week);
         }
       }
     }
     for (size_t i = 1; i <= shared.dim.n_R.dim[0]; ++i) {
       for (size_t j = 1; j <= shared.dim.n_R.dim[1]; ++j) {
         for (size_t k = 1; k <= shared.dim.n_R.dim[2]; ++k) {
-          internal.n_Rx[i - 1 + (j - 1) * shared.dim.n_R.mult[1] + (k - 1) * shared.dim.n_R.mult[2]] = monty::math::round<real_type>(R[i - 1 + (j - 1) * shared.dim.R.mult[1] + (k - 1) * shared.dim.R.mult[2]] * shared.omega[i - 1] * dt_week);
+          internal.n_Rx[i - 1 + (j - 1) * shared.dim.n_R.mult[1] + (k - 1) * shared.dim.n_R.mult[2]] = monty::math::round<real_type>(R[i - 1 + (j - 1) * shared.dim.R.mult[1] + (k - 1) * shared.dim.R.mult[2]] * internal.omega_t[i - 1] * dt_week);
         }
       }
     }
@@ -1055,7 +1130,7 @@ public:
       }
     }
     for (size_t i = 1; i <= shared.dim.r_I.size; ++i) {
-      internal.r_I[i - 1] = internal.foi[i - 1] * shared.p_I;
+      internal.r_I[i - 1] = internal.foi[i - 1] * shared.p_I * shared.rel_igas[i - 1];
     }
     for (size_t i = 1; i <= shared.dim.n_UE.dim[0]; ++i) {
       for (size_t j = 1; j <= shared.dim.n_UE.dim[1]; ++j) {
@@ -1133,6 +1208,14 @@ public:
     for (size_t i = 1; i <= shared.dim.cum_gas_pharyngitis.size; ++i) {
       internal.new_cum_gas_pharyngitis[i - 1] = cum_gas_pharyngitis[i - 1] + dust2::array::sum<real_type>(internal.n_ES.data(), shared.dim.n_UE, {i - 1, i - 1}, {0, shared.dim.n_UE.dim[1] - 1}) * share_t;
     }
+    for (size_t i = 1; i <= shared.dim.igas_age_group.dim[0]; ++i) {
+      for (size_t j = 1; j <= shared.dim.igas_age_group.dim[1]; ++j) {
+        internal.new_igas_age_part[i - 1 + (j - 1) * shared.dim.igas_age_group.mult[1]] = shared.igas_age_group[i - 1 + (j - 1) * shared.dim.igas_age_group.mult[1]] * internal.n_I[j - 1];
+      }
+    }
+    for (size_t i = 1; i <= shared.dim.igas_age_total.size; ++i) {
+      internal.new_igas_age_total[i - 1] = igas_age_total[i - 1] + dust2::array::sum<real_type>(internal.n_I.data(), shared.dim.n_I) * ((igas_age_t > 0 ? shared.igas_age_window[i - 1 + (igas_age_t - 1) * shared.dim.igas_age_window.mult[1]] : 0));
+    }
     for (size_t i = 1; i <= shared.dim.n_UE.dim[0]; ++i) {
       for (size_t j = 1; j <= shared.dim.n_UE.dim[1]; ++j) {
         internal.n_UE[i - 1 + (j - 1) * shared.dim.n_UE.mult[1]] = monty::random::binomial<real_type>(rng_state, internal.n_U[i - 1 + (j - 1) * shared.dim.n_U.mult[1]], shared.p_S * shared.rel_symptoms[j - 1]);
@@ -1161,6 +1244,9 @@ public:
       for (size_t j = 1; j <= shared.dim.study_gas_part.dim[1]; ++j) {
         internal.study_gas_part[i - 1 + (j - 1) * shared.dim.study_gas_part.mult[1]] = shared.study_weight[i - 1 + (j - 1) * shared.dim.study_weight.mult[1]] * internal.new_cum_gas_pharyngitis[j - 1];
       }
+    }
+    for (size_t i = 1; i <= shared.dim.igas_age_count.size; ++i) {
+      internal.new_igas_age_count[i - 1] = igas_age_count[i - 1] + dust2::array::sum<real_type>(internal.new_igas_age_part.data(), shared.dim.igas_age_group, {i - 1, i - 1}, {0, shared.dim.igas_age_group.dim[1] - 1}) * ((igas_age_t > 0 ? shared.igas_age_window[i - 1 + (igas_age_t - 1) * shared.dim.igas_age_window.mult[1]] : 0));
     }
     for (size_t i = 1; i <= shared.dim.n_UE.dim[0]; ++i) {
       for (size_t j = 1; j <= shared.dim.n_UE.dim[1]; ++j) {
@@ -1299,6 +1385,15 @@ public:
     for (size_t i = 1; i <= shared.dim.study_gas.size; ++i) {
       state_next[i - 1 + shared.odin.offset.state[50]] = (internal.study_all[i - 1] > 0 ? internal.study_gas[i - 1] / internal.study_all[i - 1] : 0);
     }
+    for (size_t i = 1; i <= shared.dim.igas_age_count.size; ++i) {
+      state_next[i - 1 + shared.odin.offset.state[51]] = internal.new_igas_age_count[i - 1];
+    }
+    for (size_t i = 1; i <= shared.dim.igas_age_total.size; ++i) {
+      state_next[i - 1 + shared.odin.offset.state[52]] = internal.new_igas_age_total[i - 1];
+    }
+    for (size_t i = 1; i <= shared.dim.igas_age_share.size; ++i) {
+      state_next[i - 1 + shared.odin.offset.state[53]] = (internal.new_igas_age_total[i - 1] > 0 ? internal.new_igas_age_count[i - 1] / internal.new_igas_age_total[i - 1] : 0);
+    }
     state_next[7] = shared.beta * (1 + shared.sigma * monty::math::cos<real_type>(2 * M_PI * (shared.t0 + time - shared.t_s) / static_cast<real_type>(365.25)));
   }
   static auto zero_every(const shared_state& shared) {
@@ -1309,6 +1404,7 @@ public:
     const auto scarlet_fever_cases = state[3];
     const auto igas_inc = state[4];
     const auto * study_share = state + shared.odin.offset.state[50];
+    const auto * igas_age_share = state + shared.odin.offset.state[53];
     const auto daily_gas_pharyngitis_rate = state[8];
     const auto daily_scarlet_fever_rate = state[9];
     const auto etiologic_fraction = state[10];
@@ -1343,6 +1439,9 @@ public:
     for (size_t i = 1; i <= shared.dim.obs_study_positive.size; ++i) {
       internal.study_prob[i - 1] = monty::math::min<real_type>(monty::math::max<real_type>(study_share[i - 1], static_cast<real_type>(9.9999999999999995e-07)), 1 - static_cast<real_type>(9.9999999999999995e-07));
     }
+    for (size_t i = 1; i <= shared.dim.obs_igas_age.size; ++i) {
+      internal.igas_age_prob[i - 1] = monty::math::min<real_type>(monty::math::max<real_type>(igas_age_share[i - 1], static_cast<real_type>(9.9999999999999995e-07)), 1 - static_cast<real_type>(9.9999999999999995e-07));
+    }
     odin_ll += unless_nan(monty::density::negative_binomial_mu(data.obs_scarlet_fever_cases, 1 / shared.k_hpr, scarlet_fever_cases + noise_scarlet_fever_cases, true));
     odin_ll += unless_nan(monty::density::negative_binomial_mu(data.obs_igas_inc, 1 / shared.k_hpr, igas_inc + noise_igas_inc, true));
     odin_ll += unless_nan(monty::density::normal(data.obs_daily_scarlet_fever_rate, daily_scarlet_fever_rate, shared.k_gp, true));
@@ -1368,6 +1467,9 @@ public:
     odin_ll += unless_nan(monty::density::normal(data.obs_daily_pharyngitis_rate_75, daily_gas_pharyngitis_rate_75 / etiologic_fraction_75, shared.k_gp / etiologic_fraction_75, true));
     for (size_t i = 1; i <= shared.dim.obs_study_positive.size; ++i) {
       odin_ll += unless_nan(monty::density::beta_binomial_prob(data.obs_study_positive[i - 1], data.study_tested[i - 1], internal.study_prob[i - 1], shared.rho_share, true));
+    }
+    for (size_t i = 1; i <= shared.dim.obs_igas_age.size; ++i) {
+      odin_ll += unless_nan(monty::density::beta_binomial_prob(data.obs_igas_age[i - 1], data.igas_age_size[i - 1], internal.igas_age_prob[i - 1], shared.rho_igas_age, true));
     }
     return odin_ll;
   }

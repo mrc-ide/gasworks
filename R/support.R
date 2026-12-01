@@ -116,9 +116,11 @@ model_count_data_names <- function() {
           paste0("gp_exposure", suffix)))
 }
 
-## Names of the columns for studies of the share of pharyngitis that is GAS
+## Names of the columns for data that are compared with the model once, at
+## the last time: studies of the share of pharyngitis that is GAS, and
+## invasive disease by age
 model_study_data_names <- function() {
-  c("obs_study_positive", "study_tested")
+  c("obs_study_positive", "study_tested", "obs_igas_age", "igas_age_size")
 }
 
 ## Convert weekly data into the form required by the model's comparison
@@ -131,7 +133,11 @@ model_study_data_names <- function() {
 ## studies: optional studies of the share of pharyngitis that is GAS, as
 ## returned by helium_studies(), which are compared with the model at the
 ## last time in the data
-prepare_data <- function(data, states, count_suffix, studies = NULL) {
+##
+## igas_by_age: optional counts of invasive disease by age, as returned by
+## helium_igas_by_age(), which are also compared at the last time
+prepare_data <- function(data, states, count_suffix, studies = NULL,
+                         igas_by_age = NULL) {
   msg <- setdiff(c("model_week", states), names(data))
   if (length(msg) > 0) {
     stop("missing or misnamed data: ", paste(msg, collapse = ", "))
@@ -164,6 +170,15 @@ prepare_data <- function(data, states, count_suffix, studies = NULL) {
   }
   ret$obs_study_positive <- I(positive)
   ret$study_tested <- I(tested)
+  ## Invasive disease by age, in the same way
+  n_igas <- if (is.null(igas_by_age)) 1 else nrow(igas_by_age$data)
+  cases <- total <- rep(list(rep(NA_real_, n_igas)), nrow(ret))
+  if (!is.null(igas_by_age)) {
+    cases[[nrow(ret)]] <- as.numeric(igas_by_age$data$cases)
+    total[[nrow(ret)]] <- as.numeric(igas_by_age$data$total)
+  }
+  ret$obs_igas_age <- I(cases)
+  ret$igas_age_size <- I(total)
   dust2::dust_filter_data(ret, time = "time")
 }
 

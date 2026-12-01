@@ -62,7 +62,7 @@ helium_saved_states <- function() {
     paste0("daily_scarlet_fever_rate_", groups),
     "prev_R", "prev_A", "prev_class", "N", "births_inc", "net_leavers_inc",
     "infections_inc", "gas_pharyngitis_inc", "scarlet_fever_inc",
-    "daily_scarlet_fever_rate", "study_share")
+    "daily_scarlet_fever_rate", "study_share", "igas_age_share")
 }
 
 ##' Compare observed and modelled data from the helium model. This is a
@@ -141,6 +141,10 @@ helium_compare <- function(state, observed, pars) {
 ##' these and not to the weekly rates of consultation for pharyngitis; the
 ##' `parameters` of the studies must then be included in the model
 ##' parameters (as fixed parameters of [helium_packer()]).
+##' @param igas_by_age Optional counts of invasive disease by age, as
+##' returned by [helium_igas_by_age()], whose age distribution the model is
+##' then fitted to; their `parameters` must likewise be included in the
+##' model parameters.
 ##' @return A `dust_filter_data` [data.frame()] with a column `time` (in
 ##' days), and one column for each data stream known to the [model], prefixed
 ##' with `obs_`. Data streams that the helium model is not fitted to are set
@@ -148,12 +152,17 @@ helium_compare <- function(state, observed, pars) {
 ##' age are available. If `studies` are given, all rates of consultation for
 ##' pharyngitis are set to `NA` and the studies are added at the last time.
 ##' @export
-helium_prepare_data <- function(data, studies = NULL) {
+helium_prepare_data <- function(data, studies = NULL, igas_by_age = NULL) {
   if (!is.null(studies) && !inherits(studies, "helium_studies")) {
     stop("'studies' must be created by helium_studies()")
   }
+  if (!is.null(igas_by_age) &&
+        !inherits(igas_by_age, "helium_igas_by_age")) {
+    stop("'igas_by_age' must be created by helium_igas_by_age()")
+  }
   ret <- prepare_data(data, helium_fitted_states(),
-                      paste0("_", ukhsa_age_group_names()), studies)
+                      paste0("_", ukhsa_age_group_names()), studies,
+                      igas_by_age)
   nms <- sprintf("obs_daily_pharyngitis_rate_%s", ukhsa_age_group_names())
   if (is.null(studies)) {
     ## where age-disaggregation is not available, use total rate
@@ -175,8 +184,9 @@ helium_prepare_data <- function(data, studies = NULL) {
 ##' [helium_constant_likelihood()].
 ##' @export
 helium_filter <- function(data, n_particles, n_threads = 1, seed = NULL,
-                          deterministic = FALSE, burnin = 0, studies = NULL) {
-  data <- helium_prepare_data(data, studies)
+                          deterministic = FALSE, burnin = 0, studies = NULL,
+                          igas_by_age = NULL) {
+  data <- helium_prepare_data(data, studies, igas_by_age)
   create_filter(data, n_particles, n_threads, seed, deterministic, burnin)
 }
 
@@ -276,6 +286,10 @@ helium_get_spline_coefficients <- function(name, pars, prefix = "b") {
 }
 
 ##' @title Create transform function for helium model
+##' @description The fitted parameters can include `rel_igas_<band>` for the
+##' bands of age of [helium_igas_age_bands()]: the risk of invasive disease
+##' on exposure in that band, relative to `p_I`. A band with no such
+##' parameter has a relative risk of one.
 ##' @inheritParams hydrogen_create_transform
 ##' @return A function that converts a list of fitted parameters into the
 ##' list of parameters required by the [model]
@@ -299,6 +313,9 @@ helium_create_transform <- function(demographic_pars) {
     pars[names(coefs)] <-
       lapply(coefs, mean_age_spline, age_start = groups$age_start,
              age_end = groups$age_end - 1, spline = age_spline_gamma)
+
+    ## the risk of invasive disease on exposure, where it differs by age
+    pars$rel_igas <- helium_rel_igas(pars)
 
     ## time-varying rate of reporting SF
     pars$q_F <- reporting_probability(pars$q_F_2014, pars$q_F_2020)
