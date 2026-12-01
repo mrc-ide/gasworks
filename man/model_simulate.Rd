@@ -10,7 +10,8 @@ model_simulate(
   n_particles = 1,
   seed = NULL,
   deterministic = FALSE,
-  n_threads = 1
+  n_threads = 1,
+  burnin = 0
 )
 }
 \arguments{
@@ -28,15 +29,31 @@ the state}
 deterministically, replacing random draws by their expectations}
 
 \item{n_threads}{The number of threads to use}
+
+\item{burnin}{The number of days before day zero at which to start the
+model, as a whole number of weeks. The starting position (see
+\code{\link[=initial_parameters]{initial_parameters()}}) then applies at the start of this burn-in
+period, during which the model settles: symptomatic infections appear,
+and carriage moves from its starting level to the point of its seasonal
+cycle that the model reaches at day zero. Births and the probability of
+reporting are held at their first values until day zero, while
+transmission follows its seasonal cycle. (Any seasonal adjustment of
+the starting carriage is for day zero, so a burn-in should then be a
+whole number of years, to the nearest week.) The population changes
+during the burn-in as it does afterwards, so that it differs slightly
+from \code{N0} at day zero.}
 }
 \value{
 An array with dimensions state x particle x time. The rows are
 named after the model states, with a numeric suffix for those that are
-arrays (e.g. \code{prev_A1}, \code{prev_A2}).
+arrays (e.g. \code{prev_A1}, \code{prev_A2}), counting through the age groups for
+each exposure class and stage in turn. Use \code{\link[dust2:dust_unpack]{dust2::dust_unpack_state()}}
+to recover the arrays where there is more than one exposure class.
 }
 \description{
-Simulate the model forwards from day zero, returning the
-state at each of a set of times.
+Simulate the model forwards from day zero (or from the
+start of a burn-in period before it), returning the state at each of a
+set of times.
 }
 \examples{
 y <- model_simulate(example_parameters(), c(0, 7, 14), n_particles = 5)

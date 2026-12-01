@@ -9,7 +9,8 @@ hydrogen_filter(
   n_particles,
   n_threads = 1,
   seed = NULL,
-  deterministic = FALSE
+  deterministic = FALSE,
+  burnin = 0
 )
 }
 \arguments{
@@ -26,6 +27,19 @@ along with the data used in \code{\link[=hydrogen_compare]{hydrogen_compare()}}.
 \item{deterministic}{Logical, indicating if a deterministic likelihood
 should be created with \code{\link[dust2:dust_unfilter_create]{dust2::dust_unfilter_create()}}, in which case
 \code{n_particles} and \code{seed} are ignored}
+
+\item{burnin}{The number of days before day zero at which to start the
+model, as a whole number of weeks. The starting position (see
+\code{\link[=initial_parameters]{initial_parameters()}}) then applies at the start of this burn-in
+period, during which the model settles: symptomatic infections appear,
+and carriage moves from its starting level to the point of its seasonal
+cycle that the model reaches at day zero. Births and the probability of
+reporting are held at their first values until day zero, while
+transmission follows its seasonal cycle. (Any seasonal adjustment of
+the starting carriage is for day zero, so a burn-in should then be a
+whole number of years, to the nearest week.) The population changes
+during the burn-in as it does afterwards, so that it differs slightly
+from \code{N0} at day zero.}
 }
 \value{
 a particle filter for the hydrogen model, which can be run with

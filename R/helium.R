@@ -60,7 +60,7 @@ helium_saved_states <- function() {
     paste0("etiologic_fraction_", groups),
     paste0("daily_gas_pharyngitis_rate_", groups),
     paste0("daily_scarlet_fever_rate_", groups),
-    "prev_R", "prev_A", "N", "births_inc", "net_leavers_inc",
+    "prev_R", "prev_A", "prev_class", "N", "births_inc", "net_leavers_inc",
     "infections_inc", "gas_pharyngitis_inc", "scarlet_fever_inc",
     "daily_scarlet_fever_rate")
 }
@@ -161,9 +161,9 @@ helium_prepare_data <- function(data) {
 ##' [helium_constant_likelihood()].
 ##' @export
 helium_filter <- function(data, n_particles, n_threads = 1, seed = NULL,
-                          deterministic = FALSE) {
+                          deterministic = FALSE, burnin = 0) {
   data <- helium_prepare_data(data)
-  create_filter(data, n_particles, n_threads, seed, deterministic)
+  create_filter(data, n_particles, n_threads, seed, deterministic, burnin)
 }
 
 ##' @title Likelihood of time-invariant data for the helium model
@@ -236,11 +236,14 @@ helium_create_transform <- function(demographic_pars) {
     groups <- helium_age_groups()
     pars$n_group <- groups$n_group
 
-    # calculate age splines using gamma method
+    # calculate age splines using gamma method; the initial prevalence of
+    # complete immunity is optional, and is zero if it has no coefficients
     nms <- c("phi_S", "prev_A", "prev_R")
     coefs <- helium_get_spline_coefficients(nms, pars)
-    pars[nms] <- lapply(coefs, mean_age_spline, age_start = groups$age_start,
-                        age_end = groups$age_end - 1, spline = age_spline_gamma)
+    coefs <- coefs[lengths(coefs) > 0]
+    pars[names(coefs)] <-
+      lapply(coefs, mean_age_spline, age_start = groups$age_start,
+             age_end = groups$age_end - 1, spline = age_spline_gamma)
 
     ## time-varying rate of reporting SF
     pars$q_F <- reporting_probability(pars$q_F_2014, pars$q_F_2020)
