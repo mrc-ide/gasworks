@@ -63,6 +63,9 @@ check_gas_parameters <- function(pars, n_group = 1) {
     assert_dim(R0, c(n_group, n_class, k_R))
     assert_dim(m, c(n_group, n_group))
     assert_nonnegative(m)
+    if (!isTRUE(all.equal(unname(m), t(unname(m))))) {
+      stop("'m' must be symmetric")
+    }
     assert_nonnegative(r_age, 1)
     if (!is.matrix(omega) || nrow(omega) != n_group) {
       stop("'omega' must be a matrix with a row for each age group")
@@ -71,6 +74,9 @@ check_gas_parameters <- function(pars, n_group = 1) {
     assert_nonnegative(m_school)
     if (any(m_school > m)) {
       stop("'m_school' must not be greater than 'm'")
+    }
+    if (!isTRUE(all.equal(unname(m_school), t(unname(m_school))))) {
+      stop("'m_school' must be symmetric")
     }
     assert_unit_interval(school_open)
     assert_unit_interval(kappa_school, 1)
@@ -267,7 +273,7 @@ demographic_parameters <- function(n_group = 1) {
        alpha = round(x),
        omega = rep(x / N0, n_group),
        r_age = 0,
-       m = matrix(1 / n_group, n_group, n_group)) # uniform mixing matrix
+       m = matrix(1, n_group, n_group)) # uniform mixing between people
 }
 
 ##' @name initial_parameters

@@ -53,6 +53,10 @@ upgrade_legacy_parameters <- function(pars) {
   pars$rel_symptoms <- 1
   pars$rel_scarlet_fever <- 1
   pars[names(no_study_parameters(n_group))] <- no_study_parameters(n_group)
+  ## The contact matrix gave numbers of contacts with each age group; it now
+  ## gives rates of contact between people, which make the same numbers
+  ## while the age groups are the size they start at
+  pars$m <- pars$m * sum(pars$N0) / rep(pars$N0, each = n_group)
   pars$m_school <- matrix(0, n_group, n_group)
   pars$school_open <- 1
   pars$omega <- matrix(pars$omega, n_group, 1)

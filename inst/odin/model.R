@@ -223,9 +223,16 @@ update(beta_t) <- beta * (1 + sigma * cos(2 * pi * (t0 + time - t_s) / 365.25))
 school_closed <-
   1 - school_open[max(1, min(as.integer(time) + 1, length(school_open)))]
 m_t[, ] <- m[i, j] - kappa_school * school_closed * m_school[i, j]
-## (there is no transmission from an age group with no population)
-lambda[, ] <- if (N[j] > 0) beta_t * m_t[i, j] *
-  (sum(A[j, , ]) * theta_A + sum(S[j, , ]) + sum(P[j, , ])) / N[j] else 0
+## m is a matrix of rates of contact between people, not of numbers of
+## contacts: m[i, j] is the number of contacts a person in group i would
+## have with group j if everyone were in group j, so that the number they
+## have is m[i, j] * N[j] / N_total. With a symmetric m the contacts that
+## group i has with group j then equal those that j has with i, whatever
+## the sizes of the groups, and the contacts each person has do not change
+## as the whole population grows.
+N_total <- sum(N)
+lambda[, ] <- if (N_total > 0) beta_t * m_t[i, j] *
+  (sum(A[j, , ]) * theta_A + sum(S[j, , ]) + sum(P[j, , ])) / N_total else 0
 foi[] <- sum(lambda[i, ])
 
 ## Total rates of transmission out of each (sub)compartment. The force of

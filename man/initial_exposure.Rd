@@ -30,7 +30,8 @@ assumes that each age group has always experienced the force of
 infection implied by the initial prevalence of carriage:
 \itemize{
 \item The force of infection on each age group is \code{beta} multiplied by the
-contact matrix \code{m} and the infectious prevalence in each age group.
+contact matrix \code{m} and the infectious prevalence in each age group,
+weighted by the proportion of the population in that group.
 That prevalence is the initial prevalence of carriage \code{prev_A}
 (weighted by \code{theta_A}) plus the prevalence of symptomatic infection
 that would accompany it in a steady state.

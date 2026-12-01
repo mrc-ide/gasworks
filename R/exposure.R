@@ -28,7 +28,8 @@ exposure_effect <- function(eta, n_class) {
 ##'   infection implied by the initial prevalence of carriage:
 ##'
 ##'   * The force of infection on each age group is `beta` multiplied by the
-##'     contact matrix `m` and the infectious prevalence in each age group.
+##'     contact matrix `m` and the infectious prevalence in each age group,
+##'     weighted by the proportion of the population in that group.
 ##'     That prevalence is the initial prevalence of carriage `prev_A`
 ##'     (weighted by `theta_A`) plus the prevalence of symptomatic infection
 ##'     that would accompany it in a steady state.
@@ -96,7 +97,9 @@ initial_exposure <- function(pars) {
   carriage <- pars$prev_A
   force_of_infection <- function(ratio) {
     prevalence <- carriage * (pars$theta_A + ratio / pars$delta_A)
-    pars$beta * c(mean_contact(pars) %*% prevalence)
+    ## (contact with each age group is in proportion to its size)
+    pars$beta * c(mean_contact(pars) %*% (prevalence * pars$N0)) /
+      sum(pars$N0)
   }
 
   ## Class distribution by age group given that ratio in each age group

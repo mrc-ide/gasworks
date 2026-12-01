@@ -30,7 +30,7 @@ test_that("exit rates reproduce the size of each age group", {
   expect_equal(dim(omega), c(n_group, 1096))
 
   dem_pars <- list(N0 = round(population[, 1]), alpha = alpha, omega = omega,
-                   r_age = r_age, m = matrix(1 / n_group, n_group, n_group))
+                   r_age = r_age, m = matrix(1, n_group, n_group))
   pars <- model_parameters(no_gas_parameters(n_group),
                            demographic_pars = dem_pars)
   y <- model_simulate(pars, time, seed = 1L, deterministic = TRUE)

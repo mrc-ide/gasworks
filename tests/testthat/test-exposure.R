@@ -10,7 +10,7 @@
 ## between compartments through infection
 closed_demography <- function(n_group = 1, n = 1e6) {
   list(N0 = rep(n, n_group), alpha = 0, omega = rep(0, n_group), r_age = 0,
-       m = matrix(1 / n_group, n_group, n_group))
+       m = matrix(1, n_group, n_group))
 }
 
 ## A population of four age groups (of 20 years) that is at its demographic
@@ -19,7 +19,7 @@ stable_demography <- function() {
   r_age <- 1 / (20 * 52)
   births <- 10000
   list(N0 = rep(round(births / r_age), 4), alpha = births,
-       omega = c(0, 0, 0, r_age), r_age = r_age, m = matrix(1 / 4, 4, 4))
+       omega = c(0, 0, 0, r_age), r_age = r_age, m = matrix(1, 4, 4))
 }
 
 ## GAS parameters with partial immunity only (no period of complete
@@ -406,7 +406,7 @@ test_that("infection and symptoms follow the class exactly", {
   ## class. The first two steps of the deterministic model are worked out
   ## here independently.
   dem_pars <- closed_demography(2)
-  dem_pars$m <- matrix(c(0.7, 0.2, 0.3, 0.8), 2, 2)
+  dem_pars$m <- matrix(c(1.4, 0.5, 0.5, 1.6), 2, 2)
   pars <- exposure_parameters(n_group = 2, n_class = 3, beta = 2,
                               theta_A = 0.5, p_S = 0.6, delta_A = 30,
                               demographic_pars = dem_pars)
@@ -439,7 +439,8 @@ test_that("infection and symptoms follow the class exactly", {
   expect_true(all(y$E[, , , 2] == 0))
 
   ## Step 2: the force of infection on each age group, from carriers only
-  foi <- pars$beta * drop(dem_pars$m %*% (pars$theta_A * rowSums(a1) / n))
+  foi <- pars$beta *
+    drop(dem_pars$m %*% (pars$theta_A * rowSums(a1))) / sum(n)
   infected <- u1 * (1 - exp(-outer(foi, s) / 7))
   symptomatic <- infected * rep(pars$p_S * symptoms, each = 2)
   expect_equal(y$E[, , 1, 3], symptomatic, tolerance = 1e-12)
@@ -559,9 +560,11 @@ test_that("partial immunity concentrates disease in the young", {
   expect_gt(immune$rate[[4]], immune$rate[[1]] / 20)
   expect_lt(immune$rate[[4]], immune$rate[[1]] * 0.9)
   ## older age groups have had more infections: the share that has had at
-  ## least k rises with age, for every k
+  ## least k rises with age, for every k (or is the same to rounding, where
+  ## everyone has)
   at_least <- t(apply(immune$class[, 4:1], 1, cumsum))[, 3:1]
-  expect_true(all(apply(at_least, 2, diff) > 0))
+  expect_true(all(apply(at_least, 2, diff) > -1e-12))
+  expect_true(all(diff(at_least[1:2, ]) > 0))
 })
 
 ## ---------------------------------------------------------------------------
@@ -878,7 +881,7 @@ test_that("initial_exposure solves its equations", {
   ## infection -> distribution. Follow that round here, independently, and
   ## check that we come back to where we started.
   dem_pars <- stable_demography()
-  dem_pars$m <- matrix(c(4, 1, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1) / 4,
+  dem_pars$m <- matrix(c(4, 1, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
                        4, 4)
   check <- function(...) {
     pars <- exposure_parameters(n_group = 4, n_class = 4, ...,
@@ -898,7 +901,7 @@ test_that("initial_exposure solves its equations", {
     ratio <- drop(p %*% (s * infectious)) / drop(p %*% (s * carrier)) /
       pars$delta_A
     prevalence <- pars$prev_A * (pars$theta_A + ratio)
-    foi <- pars$beta * drop(pars$m %*% prevalence)
+    foi <- pars$beta * drop(pars$m %*% (prevalence * pars$N0)) / sum(pars$N0)
 
     ## time from infection to being uninfected again, in weeks
     episode <- (q * (pars$delta_E + (1 - p_f) * pars$delta_S +
@@ -942,7 +945,7 @@ test_that("initial_exposure is close to the equilibrium of the model", {
   ## given the prevalence of carriage that it settled at. The two differ in
   ## that the calculation treats the time spent infected as exponentially
   ## distributed.
-  check <- function(dem_pars, ..., years = 400) {
+  check <- function(dem_pars, ..., years = 1000) {
     n_group <- length(dem_pars$N0)
     gas_pars <- exposure_gas_parameters(n_group, n_class = 4, ...)
     pars <- model_parameters(gas_pars, demographic_pars = dem_pars)
@@ -963,7 +966,7 @@ test_that("initial_exposure is close to the equilibrium of the model", {
     p
   }
   dem_pars <- stable_demography()
-  dem_pars$m <- matrix(c(4, 1, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1) / 4,
+  dem_pars$m <- matrix(c(4, 1, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
                        4, 4)
 
   p <- check(dem_pars, beta = 0.3, p_S = 0.4, delta_A = 60, theta_A = 0.5,
@@ -1341,7 +1344,7 @@ test_that("the seasonal adjustment starts the model on its cycle", {
   ## Run a seasonal model until it settles; take the mean of its carriage
   ## over the last year; and start it again from that
   dem_pars <- stable_demography()
-  dem_pars$m <- matrix(c(4, 1, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1) / 4,
+  dem_pars$m <- matrix(c(4, 1, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
                        4, 4)
   gas_pars <- exposure_gas_parameters(4, n_class = 4, beta = 0.4,
                                       sigma = 0.5, t_s = 100, p_S = 0.4,

@@ -1,3 +1,7 @@
+# gasworks 0.7.0
+
+* The contact matrix `m` (and `m_school`) now holds rates of contact between people, where it held numbers of contacts: `m[i, j]` is the number of contacts that a person in age group `i` would have with age group `j` if everyone were in group `j`, so that the number they have is `m[i, j] * N[j] / sum(N)`, with `N` the current size of each age group. With a symmetric matrix the contacts that group `i` has with group `j` then equal those that `j` has with `i` as the age groups change in size, which they did not before, and the contacts that each person has do not change as the whole population grows. Both matrices must now be symmetric. To convert a matrix of numbers of contacts that balances for a population `N`, divide column `j` by `N[j] / sum(N)`. The model is unchanged with a single age group, and `demographic_parameters()` gives the same mixing as before.
+
 # gasworks 0.6.0
 
 * The probability that a symptomatic infection becomes scarlet fever can fall with exposure: each completed infection multiplies it by `eta_F`, or the effect of each exposure class can be given as `rel_scarlet_fever`. By default there is no effect.

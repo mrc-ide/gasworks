@@ -897,6 +897,7 @@ public:
     const auto * igas_age_total = state + shared.odin.offset.state[52];
     const auto beta_t = state[7];
     const real_type dt_week = dt / 7;
+    const real_type N_total = dust2::array::sum<real_type>(N, shared.dim.N);
     const real_type igas_age_t = (time < 0 ? 0 : monty::math::min<real_type>(static_cast<int>(time) + 1, shared.igas_age_n_day));
     const real_type p_leave_R = (shared.delta_R > 0 ? 1 - monty::math::exp<real_type>(-shared.k_R / shared.delta_R * dt) : 1);
     const real_type alpha_t = shared.alpha[monty::math::max<int>(1, monty::math::min<int>(static_cast<int>(time) + 1, shared.dim.alpha.size)) - 1];
@@ -1025,7 +1026,7 @@ public:
     }
     for (size_t i = 1; i <= shared.dim.lambda.dim[0]; ++i) {
       for (size_t j = 1; j <= shared.dim.lambda.dim[1]; ++j) {
-        internal.lambda[i - 1 + (j - 1) * shared.dim.lambda.mult[1]] = (N[j - 1] > 0 ? beta_t * internal.m_t[i - 1 + (j - 1) * shared.dim.m.mult[1]] * (dust2::array::sum<real_type>(A, shared.dim.A, {j - 1, j - 1}, {0, shared.dim.A.dim[1] - 1}, {0, shared.dim.A.dim[2] - 1}) * shared.theta_A + dust2::array::sum<real_type>(S, shared.dim.S, {j - 1, j - 1}, {0, shared.dim.S.dim[1] - 1}, {0, shared.dim.S.dim[2] - 1}) + dust2::array::sum<real_type>(P, shared.dim.P, {j - 1, j - 1}, {0, shared.dim.P.dim[1] - 1}, {0, shared.dim.P.dim[2] - 1})) / N[j - 1] : 0);
+        internal.lambda[i - 1 + (j - 1) * shared.dim.lambda.mult[1]] = (N_total > 0 ? beta_t * internal.m_t[i - 1 + (j - 1) * shared.dim.m.mult[1]] * (dust2::array::sum<real_type>(A, shared.dim.A, {j - 1, j - 1}, {0, shared.dim.A.dim[1] - 1}, {0, shared.dim.A.dim[2] - 1}) * shared.theta_A + dust2::array::sum<real_type>(S, shared.dim.S, {j - 1, j - 1}, {0, shared.dim.S.dim[1] - 1}, {0, shared.dim.S.dim[2] - 1}) + dust2::array::sum<real_type>(P, shared.dim.P, {j - 1, j - 1}, {0, shared.dim.P.dim[1] - 1}, {0, shared.dim.P.dim[2] - 1})) / N_total : 0);
       }
     }
     for (size_t i = 1; i <= shared.dim.n_U.dim[0]; ++i) {
