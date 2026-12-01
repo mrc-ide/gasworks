@@ -8,7 +8,7 @@ initial_exposure(pars)
 }
 \arguments{
 \item{pars}{A list of model parameters containing \code{n_class}, \code{N0},
-\code{prev_A}, \code{beta}, \code{m}, \code{theta_A}, \code{p_S}, \code{p_F}, \code{p_R}, the durations
+\code{prev_A}, \code{beta}, \code{gamma}, \code{theta_A}, \code{p_S}, \code{p_F}, \code{p_R}, the durations
 \code{delta_A}, \code{delta_E}, \code{delta_S}, \code{delta_P}, \code{delta_F} and \code{delta_R},
 \code{rel_susceptibility}, \code{rel_symptoms}, \code{rel_scarlet_fever}, \code{alpha} and
 \code{r_age}}
@@ -30,8 +30,9 @@ assumes that each age group has always experienced the force of
 infection implied by the initial prevalence of carriage:
 \itemize{
 \item The force of infection on each age group is \code{beta} multiplied by the
-contact matrix \code{m} and the infectious prevalence in each age group,
-weighted by the proportion of the population in that group.
+per-capita contact matrix (the pairwise contact intensity \code{gamma}
+multiplied by the size of each age group) and the infectious
+prevalence in each age group.
 That prevalence is the initial prevalence of carriage \code{prev_A}
 (weighted by \code{theta_A}) plus the prevalence of symptomatic infection
 that would accompany it in a steady state.

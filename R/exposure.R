@@ -28,8 +28,9 @@ exposure_effect <- function(eta, n_class) {
 ##'   infection implied by the initial prevalence of carriage:
 ##'
 ##'   * The force of infection on each age group is `beta` multiplied by the
-##'     contact matrix `m` and the infectious prevalence in each age group,
-##'     weighted by the proportion of the population in that group.
+##'     per-capita contact matrix (the pairwise contact intensity `gamma`
+##'     multiplied by the size of each age group) and the infectious
+##'     prevalence in each age group.
 ##'     That prevalence is the initial prevalence of carriage `prev_A`
 ##'     (weighted by `theta_A`) plus the prevalence of symptomatic infection
 ##'     that would accompany it in a steady state.
@@ -48,7 +49,7 @@ exposure_effect <- function(eta, n_class) {
 ##'   since their members were in younger groups are represented only
 ##'   through the model's own (exponential) ageing.
 ##' @param pars A list of model parameters containing `n_class`, `N0`,
-##'   `prev_A`, `beta`, `m`, `theta_A`, `p_S`, `p_F`, `p_R`, the durations
+##'   `prev_A`, `beta`, `gamma`, `theta_A`, `p_S`, `p_F`, `p_R`, the durations
 ##'   `delta_A`, `delta_E`, `delta_S`, `delta_P`, `delta_F` and `delta_R`,
 ##'   `rel_susceptibility`, `rel_symptoms`, `rel_scarlet_fever`, `alpha` and
 ##'   `r_age`
@@ -97,9 +98,8 @@ initial_exposure <- function(pars) {
   carriage <- pars$prev_A
   force_of_infection <- function(ratio) {
     prevalence <- carriage * (pars$theta_A + ratio / pars$delta_A)
-    ## (contact with each age group is in proportion to its size)
-    pars$beta * c(mean_contact(pars) %*% (prevalence * pars$N0)) /
-      sum(pars$N0)
+    ## (per-capita contacts with age group j are gamma[i, j] * N[j])
+    pars$beta * c(mean_contact(pars) %*% (prevalence * pars$N0))
   }
 
   ## Class distribution by age group given that ratio in each age group
@@ -229,9 +229,9 @@ seasonal_carriage <- function(time, sigma, t_s, delta_A) {
 ## school are reduced by the proportion kappa_school on the days that
 ## schools are closed (see the model)
 mean_contact <- function(pars) {
-  if (is.null(pars$m_school) || is.null(pars$school_open)) {
-    return(pars$m)
+  if (is.null(pars$gamma_school) || is.null(pars$school_open)) {
+    return(pars$gamma)
   }
   closed <- mean(1 - pars$school_open)
-  pars$m - (pars$kappa_school %||% 0) * closed * pars$m_school
+  pars$gamma - (pars$kappa_school %||% 0) * closed * pars$gamma_school
 }

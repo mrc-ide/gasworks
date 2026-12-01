@@ -10,7 +10,7 @@ hydrogen_packer(names, demographic_pars, fixed = NULL)
 \item{names}{A character vector of the names of the fitted parameters}
 
 \item{demographic_pars}{A list of demographic parameters containing elements
-\code{N0}, \code{alpha}, \code{omega}, \code{m}, \code{r_age} to be loaded into the transform}
+\code{N0}, \code{alpha}, \code{omega}, \code{gamma}, \code{r_age} to be loaded into the transform}
 
 \item{fixed}{An optional named list of parameters that are not fitted}
 }

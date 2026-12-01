@@ -155,7 +155,7 @@ test_that("age_spline_lognormal", {
   expect_error(age_spline_lognormal(-1, pars))
 })
 
-test_that("age_spline_gamma", {
+test_that("age_spline_gamma_dist", {
 
   mode <- 5
   shape <- 2
@@ -170,32 +170,34 @@ test_that("age_spline_gamma", {
     peak * (x / mode) ^ (shape - 1) * exp(-rate * x + shape - 1)
   }
 
-  expect_equal(age_spline_gamma(age, pars),  f(age, mode, shape, peak))
-  expect_equal(age_spline_gamma(0, pars), 0)
+  expect_equal(age_spline_gamma_dist(age, pars),  f(age, mode, shape, peak))
+  expect_equal(age_spline_gamma_dist(0, pars), 0)
 
   ## check can only input three coefs
-  expect_error(age_spline_gamma(age, pars[-1]))
-  expect_error(age_spline_gamma(age, c(pars, 1, 1)),
+  expect_error(age_spline_gamma_dist(age, pars[-1]))
+  expect_error(age_spline_gamma_dist(age, c(pars, 1, 1)),
                "'pars' must be of length 3 or 4")
 
   ## a fourth coefficient gives the level away from the peak
   level <- 0.1
-  y <- age_spline_gamma(age, c(pars, level))
+  y <- age_spline_gamma_dist(age, c(pars, level))
   expect_equal(y, level + (peak - level) * f(age, mode, shape, 1))
-  expect_equal(age_spline_gamma(0, c(pars, level)), level)
-  expect_equal(age_spline_gamma(mode, c(pars, level)), peak)
-  expect_equal(age_spline_gamma(1e4, c(pars, level)), level)
-  expect_equal(age_spline_gamma(age, c(pars, 0)), age_spline_gamma(age, pars))
-  expect_equal(age_spline_gamma(age, c(pars, peak)), rep(peak, length(age)))
-  expect_error(age_spline_gamma(age, c(pars, 2)))
+  expect_equal(age_spline_gamma_dist(0, c(pars, level)), level)
+  expect_equal(age_spline_gamma_dist(mode, c(pars, level)), peak)
+  expect_equal(age_spline_gamma_dist(1e4, c(pars, level)), level)
+  expect_equal(age_spline_gamma_dist(age, c(pars, 0)),
+               age_spline_gamma_dist(age, pars))
+  expect_equal(age_spline_gamma_dist(age, c(pars, peak)),
+               rep(peak, length(age)))
+  expect_error(age_spline_gamma_dist(age, c(pars, 2)))
 
   ## check coefs are valid
-  expect_error(age_spline_gamma(age, c(-1, shape, peak)))
-  expect_error(age_spline_gamma(age, c(mode, 1, peak)))
-  expect_error(age_spline_gamma(age, c(mode, shape, 2)))
+  expect_error(age_spline_gamma_dist(age, c(-1, shape, peak)))
+  expect_error(age_spline_gamma_dist(age, c(mode, 1, peak)))
+  expect_error(age_spline_gamma_dist(age, c(mode, shape, 2)))
 
   ## check cannot use negative ages
-  expect_error(age_spline_gamma(-1, pars))
+  expect_error(age_spline_gamma_dist(-1, pars))
 })
 
 test_that("mean_age_spline", {
@@ -219,8 +221,8 @@ test_that("mean_age_spline", {
                     f(age_spline_lognormal, pars, groups))
 
   expect_equivalent(mean_age_spline(groups$age_start, groups$age_end - 1, pars,
-                                    age_spline_gamma),
-                    f(age_spline_gamma, pars, groups))
+                                    age_spline_gamma_dist),
+                    f(age_spline_gamma_dist, pars, groups))
 
   expect_error(mean_age_spline(groups$age_start, groups$age_end, pars,
                                age_spline_polynomial),
@@ -228,7 +230,7 @@ test_that("mean_age_spline", {
   expect_error(mean_age_spline(groups$age_end, groups$age_start, pars,
                                age_spline_polynomial))
   expect_error(mean_age_spline(groups$age_start[-1], groups$age_end - 1, pars,
-                  age_spline_gamma))
+                  age_spline_gamma_dist))
 
 })
 

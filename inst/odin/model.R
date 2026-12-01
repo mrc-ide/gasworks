@@ -215,25 +215,42 @@ update(igas_age_share[]) <- if (new_igas_age_total[i] > 0)
   new_igas_age_count[i] / new_igas_age_total[i] else 0
 
 update(beta_t) <- beta * (1 + sigma * cos(2 * pi * (t0 + time - t_s) / 365.25))
-## Contact between age groups falls when schools are closed: a proportion
-## kappa_school of the contacts made at school (m_school, which are part of
-## m) is lost. school_open is the proportion of schools open on each day
-## (from day zero; its first value is used before then, and its last value
-## after it ends).
+## Contact between age groups, in the usual notation for contact matrices:
+##
+##   gamma[i, j]  the pairwise contact intensity: contacts per day between
+##                one person in age group i and one person in age group j.
+##                Symmetric. This is the parameter.
+##   C[i, j]      the per-capita contact matrix: contacts per day that one
+##                person in group i has with people in group j,
+##                C[i, j] = gamma[i, j] * N[j]
+##   c[i]         the contacts per day of one person in group i, the sum of
+##                C[i, j] over j
+##   M[i, j]      the total contacts per day between groups i and j,
+##                M[i, j] = N[i] * C[i, j] = gamma[i, j] * N[i] * N[j]
+##
+## C is calculated from the current size of each age group, so that M is
+## symmetric (contacts balance between age groups) however the age groups
+## change in size. gamma is scaled by the size of the whole population
+## relative to its size at the start (contact_scale), so that the contacts
+## each person has do not rise as the whole population grows.
+##
+## Contact falls when schools are closed: a proportion kappa_school of the
+## contacts made at school (gamma_school, which are part of gamma) is lost.
+## school_open is the proportion of schools open on each day (from day zero;
+## its first value is used before then, and its last value after it ends).
 school_closed <-
   1 - school_open[max(1, min(as.integer(time) + 1, length(school_open)))]
-m_t[, ] <- m[i, j] - kappa_school * school_closed * m_school[i, j]
-## m is a matrix of rates of contact between people, not of numbers of
-## contacts: m[i, j] is the number of contacts a person in group i would
-## have with group j if everyone were in group j, so that the number they
-## have is m[i, j] * N[j] / N_total. With a symmetric m the contacts that
-## group i has with group j then equal those that j has with i, whatever
-## the sizes of the groups, and the contacts each person has do not change
-## as the whole population grows.
+gamma_t[, ] <-
+  gamma[i, j] - kappa_school * school_closed * gamma_school[i, j]
 N_total <- sum(N)
-lambda[, ] <- if (N_total > 0) beta_t * m_t[i, j] *
-  (sum(A[j, , ]) * theta_A + sum(S[j, , ]) + sum(P[j, , ])) / N_total else 0
+contact_scale <- if (N_total > 0) sum(N0_group) / N_total else 0
+C[, ] <- contact_scale * gamma_t[i, j] * N[j]
+## (there is no transmission from an age group with no population)
+lambda[, ] <- if (N[j] > 0) beta_t * C[i, j] *
+  (sum(A[j, , ]) * theta_A + sum(S[j, , ]) + sum(P[j, , ])) / N[j] else 0
 foi[] <- sum(lambda[i, ])
+## c[i], the contacts per day of one person in each age group
+update(contacts[]) <- sum(C[i, ])
 
 ## Total rates of transmission out of each (sub)compartment. The force of
 ## infection is a rate per week; durations (delta) are in days, so the rates
@@ -355,6 +372,7 @@ initial(N[]) <- N0_group[i]
 initial(prev_A[]) <- sum(A0[i, , ]) / N0_group[i]
 initial(prev_R[]) <- sum(R0[i, , ]) / N0_group[i]
 initial(prev_class[, ]) <- N0_class[i, j] / N0_group[i]
+initial(contacts[]) <- 0
 
 initial(gas_pharyngitis_inc_by_group[], zero_every = 7) <- 0
 initial(scarlet_fever_inc_by_group[], zero_every = 7) <- 0
@@ -415,7 +433,7 @@ F0 <- parameter()
 R0 <- parameter()
 
 beta <- parameter()
-m <- parameter()
+gamma <- parameter()
 sigma <- parameter()
 t0 <- parameter(0) # day of model initialisation
 t_s <- parameter()
@@ -450,7 +468,7 @@ dim(q_F) <- parameter(rank = 1)
 phi_S <- parameter()
 
 ## School holidays (see above); by default they have no effect
-m_school <- parameter()
+gamma_school <- parameter()
 school_open <- parameter()
 dim(school_open) <- parameter(rank = 1)
 kappa_school <- parameter(0)
@@ -485,7 +503,7 @@ dim(igas_age_share) <- n_igas_age
 
 ## Object dimensions
 
-dim(m, m_school, m_t) <- c(n_group, n_group)
+dim(gamma, gamma_school, gamma_t, C) <- c(n_group, n_group)
 dim(lambda) <- c(n_group, n_group)
 dim(foi)   <- n_group
 dim(omega_t) <- n_group
@@ -504,6 +522,7 @@ dim(N0_class) <- c(n_group, n_class)
 dim(prev_A) <- n_group
 dim(prev_R) <- n_group
 dim(prev_class) <- c(n_group, n_class)
+dim(contacts) <- n_group
 
 dim(r_U) <- c(n_group, n_class)
 dim(r_A) <- n_group

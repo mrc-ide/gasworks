@@ -12,7 +12,7 @@ check_gas_parameters <- function(pars, n_group = 1) {
   for (nm in names(no_study)) {
     pars[[nm]] <- pars[[nm]] %||% no_study[[nm]]
   }
-  pars$m_school <- pars$m_school %||% matrix(0, n_group, n_group)
+  pars$gamma_school <- pars$gamma_school %||% matrix(0, n_group, n_group)
   pars$school_open <- pars$school_open %||% 1
   pars$kappa_school <- pars$kappa_school %||% 0
   no_igas <- no_igas_age_parameters(n_group)
@@ -61,22 +61,22 @@ check_gas_parameters <- function(pars, n_group = 1) {
     assert_dim(P0, c(n_group, n_class, k_P))
     assert_dim(F0, c(n_group, n_class, k_F))
     assert_dim(R0, c(n_group, n_class, k_R))
-    assert_dim(m, c(n_group, n_group))
-    assert_nonnegative(m)
-    if (!isTRUE(all.equal(unname(m), t(unname(m))))) {
-      stop("'m' must be symmetric")
+    assert_dim(gamma, c(n_group, n_group))
+    assert_nonnegative(gamma)
+    if (!isTRUE(all.equal(unname(gamma), t(unname(gamma))))) {
+      stop("'gamma' must be symmetric")
     }
     assert_nonnegative(r_age, 1)
     if (!is.matrix(omega) || nrow(omega) != n_group) {
       stop("'omega' must be a matrix with a row for each age group")
     }
-    assert_dim(m_school, c(n_group, n_group))
-    assert_nonnegative(m_school)
-    if (any(m_school > m)) {
-      stop("'m_school' must not be greater than 'm'")
+    assert_dim(gamma_school, c(n_group, n_group))
+    assert_nonnegative(gamma_school)
+    if (any(gamma_school > gamma)) {
+      stop("'gamma_school' must not be greater than 'gamma'")
     }
-    if (!isTRUE(all.equal(unname(m_school), t(unname(m_school))))) {
-      stop("'m_school' must be symmetric")
+    if (!isTRUE(all.equal(unname(gamma_school), t(unname(gamma_school))))) {
+      stop("'gamma_school' must be symmetric")
     }
     assert_unit_interval(school_open)
     assert_unit_interval(kappa_school, 1)
@@ -236,7 +236,7 @@ model_parameters <- function(gas_pars, initial_pars = NULL,
   pars$phi_S <- pars$phi_S %||% rep(1, n_group)
 
   ## school holidays; by default they have no effect on contact
-  pars$m_school <- pars$m_school %||% matrix(0, n_group, n_group)
+  pars$gamma_school <- pars$gamma_school %||% matrix(0, n_group, n_group)
   pars$school_open <- pars$school_open %||% 1
   pars$kappa_school <- pars$kappa_school %||% 0
 
@@ -269,11 +269,14 @@ demographic_parameters <- function(n_group = 1) {
   N0 <- 56e6 # England population
   x <- 11000 # births and deaths per week - i.e. 572000 per year
   # convert annual mortality to weekly
-  list(N0 = round(rep(N0 / n_group, n_group)),
+  N0 <- round(rep(N0 / n_group, n_group))
+  ## uniform mixing, with one contact per person per day: the pairwise
+  ## contact intensity is the same between any two people
+  list(N0 = N0,
        alpha = round(x),
-       omega = rep(x / N0, n_group),
+       omega = rep(x / sum(N0), n_group),
        r_age = 0,
-       m = matrix(1, n_group, n_group)) # uniform mixing between people
+       gamma = matrix(1 / sum(N0), n_group, n_group))
 }
 
 ##' @name initial_parameters

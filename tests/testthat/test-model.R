@@ -399,7 +399,7 @@ test_that("aging works", {
     expect_equivalent(y[startsWith(nms, nm), 1, ], diag(pars$n_group) * N0)
     ## nothing going on in other compartments
 
-    expect_equal(sum(y[grep(paste0("^N|time|prev|etio|", nm), nms,
+    expect_equal(sum(y[grep(paste0("^N|time|prev|etio|contacts|", nm), nms,
                             invert = TRUE), , ]), 0)
   }
 

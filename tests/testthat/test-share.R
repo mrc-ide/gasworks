@@ -509,7 +509,7 @@ test_that("studies are fitted through the packer", {
   expect_equal(
     carriage(pars),
     sum(dbinom(df$n, df$N, log = TRUE, mean_age_spline(
-      df$age_start, df$age_end, coefs$prev_A, age_spline_gamma))))
+      df$age_start, df$age_end, coefs$prev_A, age_spline_gamma_dist))))
   expect_lt(both(pars), carriage(pars))
   ## and the spline of the etiologic fraction is not needed
   expect_equal(carriage(pars[!grepl("phi_S", names(pars))]), carriage(pars))

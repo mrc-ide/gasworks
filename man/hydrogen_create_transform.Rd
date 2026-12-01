@@ -8,7 +8,7 @@ hydrogen_create_transform(demographic_pars)
 }
 \arguments{
 \item{demographic_pars}{A list of demographic parameters containing elements
-\code{N0}, \code{alpha}, \code{omega}, \code{m}, \code{r_age} to be loaded into the transform}
+\code{N0}, \code{alpha}, \code{omega}, \code{gamma}, \code{r_age} to be loaded into the transform}
 }
 \value{
 A function that converts a list of fitted parameters into the

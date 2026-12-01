@@ -119,7 +119,7 @@ hydrogen_filter <- function(data, n_particles, n_threads = 1, seed = NULL,
 
 ##' @title Create transform function for hydrogen model
 ##' @param demographic_pars A list of demographic parameters containing elements
-##' `N0`, `alpha`, `omega`, `m`, `r_age` to be loaded into the transform
+##' `N0`, `alpha`, `omega`, `gamma`, `r_age` to be loaded into the transform
 ##' @return A function that converts a list of fitted parameters into the
 ##' list of parameters required by the [model]
 ##' @export

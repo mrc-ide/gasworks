@@ -132,7 +132,7 @@ test_that("hydrogen_create_transform", {
                    alpha = 1,
                    omega = 0,
                    r_age = 2,
-                   m = matrix(0))
+                   gamma = matrix(0))
   transform <- hydrogen_create_transform(dem_pars)
   gas_pars <- no_gas_parameters()
   gas_pars$q_F_2014 <- 0.3
@@ -150,7 +150,7 @@ test_that("hydrogen_packer", {
                    alpha = 1,
                    omega = 0,
                    r_age = 2,
-                   m = matrix(0))
+                   gamma = matrix(0))
   gas_pars <- example_gas_parameters()
   gas_pars$q_F <- NULL
   nms <- c("beta", "q_F_2014", "q_F_2020", "k_gp", "delta_R")
