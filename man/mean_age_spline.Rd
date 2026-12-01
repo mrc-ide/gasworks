@@ -14,7 +14,7 @@ mean_age_spline(age_start, age_end, pars, spline)
 \item{pars}{a vector of length three giving the coefficients for \code{spline}}
 
 \item{spline}{a spline function, options include \code{age_spline_polynomial},
-\code{age_spline_gamma} or \code{age_spline_lognormal}}
+\code{age_spline_gamma_dist} or \code{age_spline_lognormal}}
 }
 \value{
 vector giving mean of spline output for ages within each bracket

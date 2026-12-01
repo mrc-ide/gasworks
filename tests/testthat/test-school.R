@@ -5,11 +5,11 @@
 school_gas_pars <- function(...) {
   gas <- example_gas_parameters(16)
   gas$beta <- 0.4
-  m <- demographic_parameters(16)$m
-  m_school <- m * 0
-  m_school[2:3, 2:3] <- 0.8 * m[2:3, 2:3]
-  m_school[2:3, 8:9] <- m_school[8:9, 2:3] <- 0.2 * m[2:3, 8:9]
-  gas$m_school <- m_school
+  gamma <- demographic_parameters(16)$gamma
+  gamma_school <- gamma * 0
+  gamma_school[2:3, 2:3] <- 0.8 * gamma[2:3, 2:3]
+  gamma_school[2:3, 8:9] <- gamma_school[8:9, 2:3] <- 0.2 * gamma[2:3, 8:9]
+  gas$gamma_school <- gamma_school
   gas[names(list(...))] <- list(...)
   gas
 }
@@ -22,8 +22,8 @@ school_pars <- function(...) {
 reduced_pars <- function(scale, ...) {
   gas <- school_gas_pars(...)
   dem <- demographic_parameters(16)
-  dem$m <- dem$m - scale * gas$m_school
-  gas$m_school <- NULL
+  dem$gamma <- dem$gamma - scale * gas$gamma_school
+  gas$gamma_school <- NULL
   gas$school_open <- NULL
   gas$kappa_school <- NULL
   model_parameters(gas, demographic_pars = dem, n_group = 16)
@@ -38,7 +38,7 @@ test_that("school holidays have no effect by default", {
   for (n_group in c(1, 16)) {
     pars <- model_parameters(example_gas_parameters(n_group),
                              n_group = n_group)
-    expect_equal(pars$m_school, matrix(0, n_group, n_group))
+    expect_equal(pars$gamma_school, matrix(0, n_group, n_group))
     expect_equal(pars$school_open, 1)
     expect_equal(pars$kappa_school, 0)
   }
@@ -62,22 +62,22 @@ test_that("school holidays have no effect by default", {
   expect_identical(
     simulate_deterministic(
       school_pars(school_open = closed, kappa_school = 1,
-                  m_school = matrix(0, 16, 16)), times),
+                  gamma_school = matrix(0, 16, 16)), times),
     base)
 })
 
 test_that("the parameters for school holidays are checked", {
-  m <- demographic_parameters(16)$m
-  expect_error(school_pars(m_school = matrix(0, 15, 16)))
-  expect_error(school_pars(m_school = -m))
-  expect_error(school_pars(m_school = m * 1.01),
-               "'m_school' must not be greater than 'm'")
+  gamma <- demographic_parameters(16)$gamma
+  expect_error(school_pars(gamma_school = matrix(0, 15, 16)))
+  expect_error(school_pars(gamma_school = -gamma))
+  expect_error(school_pars(gamma_school = gamma * 1.01),
+               "'gamma_school' must not be greater than 'gamma'")
   expect_error(school_pars(school_open = c(0, 1.5)))
   expect_error(school_pars(school_open = -1))
   expect_error(school_pars(kappa_school = 1.1))
   expect_error(school_pars(kappa_school = -0.1))
   expect_error(school_pars(kappa_school = c(0.1, 0.2)))
-  expect_silent(school_pars(m_school = m, school_open = c(0, 0.5, 1),
+  expect_silent(school_pars(gamma_school = gamma, school_open = c(0, 0.5, 1),
                             kappa_school = 1))
 })
 
@@ -180,17 +180,17 @@ test_that("the stochastic model follows the school calendar", {
 })
 
 test_that("the starting position uses the mean contact over the calendar", {
-  m <- demographic_parameters(16)$m
+  gamma <- demographic_parameters(16)$gamma
   pars <- school_gas_pars()
-  pars$m <- m
-  expect_equal(mean_contact(pars[names(pars) != "m_school"]), m)
-  expect_equal(mean_contact(pars), m)
+  pars$gamma <- gamma
+  expect_equal(mean_contact(pars[names(pars) != "gamma_school"]), gamma)
+  expect_equal(mean_contact(pars), gamma)
   pars$school_open <- c(1, 1, 1, 0)
-  expect_equal(mean_contact(pars), m)
+  expect_equal(mean_contact(pars), gamma)
   pars$kappa_school <- 0.6
-  expect_equal(mean_contact(pars), m - 0.6 * 0.25 * pars$m_school)
+  expect_equal(mean_contact(pars), gamma - 0.6 * 0.25 * pars$gamma_school)
   pars$school_open <- 0.5
-  expect_equal(mean_contact(pars), m - 0.6 * 0.5 * pars$m_school)
+  expect_equal(mean_contact(pars), gamma - 0.6 * 0.5 * pars$gamma_school)
 
   ## the spread between exposure classes at the start is that of a model
   ## with the mean contact matrix
@@ -199,7 +199,7 @@ test_that("the starting position uses the mean contact over the calendar", {
   ## so only there is the spread between classes not all in the last; most
   ## of its contact is taken to be at school, and transmission is low)
   args <- list(n_class = 3, eta_U = 0.5, eta_S = 0.6, beta = 0.02,
-               m_school = 0.8 * m)
+               gamma_school = 0.8 * gamma)
   with_holidays <- do.call(school_pars, c(args, list(
     school_open = calendar, kappa_school = 0.9)))
   averaged <- do.call(reduced_pars, c(list(0.9 / 3), args))
@@ -215,7 +215,7 @@ test_that("the starting position uses the mean contact over the calendar", {
 
 test_that("the effect of school holidays can be fitted", {
   pars <- example_helium_parameters()
-  school <- list(m_school = school_gas_pars()$m_school,
+  school <- list(gamma_school = school_gas_pars()$gamma_school,
                  school_open = c(rep(1, 14), rep(0, 14), rep(1, 14)))
   nms <- c("beta", "kappa_school")
   fixed <- c(pars[setdiff(names(pars), c(nms, "q_F"))], school)

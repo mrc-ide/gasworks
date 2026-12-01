@@ -236,12 +236,14 @@ create_constant_log_likelihood <- function(data) {
     loglik_phi_S <- 0
     if (!is.null(data$etiologic_fraction)) {
       loglik_phi_S <- with(data$etiologic_fraction, {
-        ll_studies(n, N, mean_age_spline(age_start, age_end, coefs$phi_S,
-                                         age_spline_gamma), pars$rho_phi_S)})
+        p <- mean_age_spline(age_start, age_end, coefs$phi_S,
+                             age_spline_gamma_dist)
+        ll_studies(n, N, p, pars$rho_phi_S)})
     }
     loglik_prev_A <- with(data$asymptomatic_carriage, {
-      ll_studies(n, N, mean_age_spline(age_start, age_end, coefs$prev_A,
-                                       age_spline_gamma), pars$rho_prev_A)})
+      p <- mean_age_spline(age_start, age_end, coefs$prev_A,
+                           age_spline_gamma_dist)
+      ll_studies(n, N, p, pars$rho_prev_A)})
 
     sum(loglik_phi_S) + sum(loglik_prev_A)
   }
@@ -312,7 +314,7 @@ helium_create_transform <- function(demographic_pars) {
     coefs <- coefs[lengths(coefs) > 0]
     pars[names(coefs)] <-
       lapply(coefs, mean_age_spline, age_start = groups$age_start,
-             age_end = groups$age_end - 1, spline = age_spline_gamma)
+             age_end = groups$age_end - 1, spline = age_spline_gamma_dist)
 
     ## the risk of invasive disease on exposure, where it differs by age
     pars$rel_igas <- helium_rel_igas(pars)

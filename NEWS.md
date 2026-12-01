@@ -1,3 +1,9 @@
+# gasworks 0.7.0
+
+* Contact between age groups is now given as the pairwise contact intensity `gamma` (contacts per day between one person in age group `i` and one person in age group `j`, a symmetric matrix), which replaces the matrix `m` of numbers of contacts; the contacts made at school are `gamma_school`, which replaces `m_school`. The model calculates the per-capita contact matrix from the current size of each age group, `C[i, j] = gamma[i, j] * N[j]`, so that the total contacts between age groups, `M[i, j] = N[i] * C[i, j]`, are symmetric however the age groups change in size. Before, `m` was the per-capita matrix held fixed, and contacts did not balance unless the age groups were the sizes it was made for. `gamma` is scaled by the size of the whole population at the start over its current size, so that the contacts each person has do not rise as the whole population grows. To convert a per-capita matrix that balances for a population `N`, divide column `j` by `N[j]`. With a single age group the model is unchanged, and `demographic_parameters()` gives the same mixing as before.
+* New model output `contacts`, the contacts per day of one person in each age group (the row sums of `C`).
+* `age_spline_gamma()` is renamed `age_spline_gamma_dist()`, to distinguish the gamma distribution that gives its shape from the contact intensity `gamma`.
+
 # gasworks 0.6.0
 
 * The probability that a symptomatic infection becomes scarlet fever can fall with exposure: each completed infection multiplies it by `eta_F`, or the effect of each exposure class can be given as `rel_scarlet_fever`. By default there is no effect.

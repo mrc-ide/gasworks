@@ -1,10 +1,10 @@
 
 test_that("demographic_parameters works as expected", {
   pars <- demographic_parameters()
-  expect_equal(names(pars), c("N0", "alpha", "omega", "r_age", "m"))
+  expect_equal(names(pars), c("N0", "alpha", "omega", "r_age", "gamma"))
   expect_equal(pars$N0, 56000000)
   expect_equal(pars$alpha / pars$N0, pars$omega)
-  expect_equivalent(pars$m, 1)
+  expect_equivalent(pars$gamma, 1 / pars$N0)
   expect_equal(pars$r_age, 0)
 })
 

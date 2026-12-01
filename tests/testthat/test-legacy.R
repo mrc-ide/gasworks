@@ -7,11 +7,17 @@
 
 test_that("deterministic trajectories match gasworks 0.3.6", {
   reference <- readRDS("legacy-reference.rds")
-  for (ref in reference[c("hydrogen", "helium")]) {
+  ## With age groups, contact now follows the size of each group as it
+  ## changes (see the model code), where in 0.3.6 the number of contacts
+  ## with each group was fixed. The groups of the reference change in size
+  ## by a little over its ten weeks, so it is matched only approximately.
+  tolerance <- c(hydrogen = 1e-12, helium = 5e-3)
+  for (nm in c("hydrogen", "helium")) {
+    ref <- reference[[nm]]
     pars <- upgrade_legacy_parameters(ref$pars)
     y <- model_simulate(pars, ref$times, deterministic = TRUE)
     expect_setequal(setdiff(rownames(ref$y), rownames(y)), character())
-    expect_equal(y[rownames(ref$y), 1, ], ref$y, tolerance = 1e-12)
+    expect_equal(y[rownames(ref$y), 1, ], ref$y, tolerance = tolerance[[nm]])
   }
 })
 
@@ -35,7 +41,9 @@ test_that("compiled comparison matches gasworks 0.3.6", {
     fraction <- state[sub("obs_daily_pharyngitis_rate", "etiologic_fraction",
                           nms), 1]
     ll <- ll - sum(log(fraction))
-    ## The legacy value includes exponential noise with mean 1e-6
-    expect_equal(ll, ref$ll, tolerance = 1e-6)
+    ## The legacy value includes exponential noise with mean 1e-6. With age
+    ## groups the trajectories are matched only approximately (see above).
+    tolerance <- if (nm == "hydrogen") 1e-6 else 2e-3
+    expect_equal(ll, ref$ll, tolerance = tolerance)
   }
 })

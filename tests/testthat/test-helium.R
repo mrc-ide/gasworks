@@ -117,9 +117,9 @@ test_that("create_constant_log_likelihood", {
 
   coefs <- helium_get_spline_coefficients(c("phi_S", "prev_A"), pars)
   phi_S <- mean_age_spline(df$age_start, df$age_end, coefs$phi_S,
-                           age_spline_gamma)
+                           age_spline_gamma_dist)
   prev_A <- mean_age_spline(df$age_start, df$age_end, coefs$prev_A,
-                           age_spline_gamma)
+                           age_spline_gamma_dist)
   data$etiologic_fraction$n <- round(df$N * phi_S)
   data$asymptomatic_carriage$n <- round(df$N * prev_A)
   constant_ll <- create_constant_log_likelihood(data)
@@ -231,7 +231,7 @@ test_that("helium_create_transform", {
                    alpha = 1,
                    omega = seq(0.1, 0.3, length.out = n_group),
                    r_age = 2,
-                   m = matrix(0, n_group, n_group))
+                   gamma = matrix(0, n_group, n_group))
   transform <- helium_create_transform(dem_pars)
   gas_pars <- example_helium_parameters()
   pars <- transform(gas_pars)
@@ -248,7 +248,7 @@ test_that("helium_packer", {
                    alpha = 1,
                    omega = seq(0.1, 0.3, length.out = n_group),
                    r_age = 2,
-                   m = matrix(0, n_group, n_group))
+                   gamma = matrix(0, n_group, n_group))
   transform <- helium_create_transform(dem_pars)
   gas_pars <- example_helium_parameters()
   nms <- c("beta", "sigma", "b0_phi_S", "k_gp", "k_hpr", "delta_A")
@@ -338,10 +338,10 @@ test_that("an age spline can have a level away from its peak", {
   coefs <- c(pars$b0_phi_S, pars$b1_phi_S, pars$b2_phi_S)
   expect_equal(p3$phi_S,
                mean_age_spline(groups$age_start, groups$age_end - 1, coefs,
-                               age_spline_gamma))
+                               age_spline_gamma_dist))
   expect_equal(p4$phi_S,
                mean_age_spline(groups$age_start, groups$age_end - 1,
-                               c(coefs, 0.1), age_spline_gamma))
+                               c(coefs, 0.1), age_spline_gamma_dist))
   ## the oldest are at the level, the peak is unchanged, others are raised
   expect_equal(p4$phi_S[[groups$n_group]], 0.1, tolerance = 1e-3)
   expect_true(all(p4$phi_S >= p3$phi_S))
@@ -354,7 +354,7 @@ test_that("an age spline can have a level away from its peak", {
   truth <- c(list(b3_phi_S = 0.1), pars)
   data <- list(etiologic_fraction = df, asymptomatic_carriage = df)
   data$etiologic_fraction$n <- round(df$N * mean_age_spline(
-    df$age_start, df$age_end, c(coefs, 0.1), age_spline_gamma))
+    df$age_start, df$age_end, c(coefs, 0.1), age_spline_gamma_dist))
   data$asymptomatic_carriage$n <- 100
   ll <- create_constant_log_likelihood(data)
   x <- seq(0.6, 1.4, length.out = 101)
@@ -419,9 +419,9 @@ test_that("variation between studies is used in the constant likelihood", {
                b0_prev_A = 10, b1_prev_A = 3, b2_prev_A = 0.3)
   coefs <- helium_get_spline_coefficients(c("phi_S", "prev_A"), pars)
   phi_S <- mean_age_spline(df$age_start, df$age_end, coefs$phi_S,
-                           age_spline_gamma)
+                           age_spline_gamma_dist)
   prev_A <- mean_age_spline(df$age_start, df$age_end, coefs$prev_A,
-                            age_spline_gamma)
+                            age_spline_gamma_dist)
   data <- list(etiologic_fraction = cbind(df, n = round(df$N * phi_S * 1.3)),
                asymptomatic_carriage = cbind(df, n = round(df$N * prev_A)))
   ll <- create_constant_log_likelihood(data)

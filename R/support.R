@@ -306,7 +306,7 @@ age_spline_lognormal <- function(age, pars) {
   peak * exp(dlnorm(age, mu, sigma, TRUE) - dlnorm(mode, mu, sigma, TRUE))
 }
 
-##' @title age_spline_gamma
+##' @title age_spline_gamma_dist
 ##' @param age a vector of ages
 ##' @param pars a vector of length three giving the gamma coefficients
 ##' mode, shape, peak (i.e. height of peak at the mode), mode should be > 0,
@@ -317,7 +317,7 @@ age_spline_lognormal <- function(age, pars) {
 ##' @return gamma-based spline at input ages
 ##' @export
 ##' @importFrom stats dgamma
-age_spline_gamma <- function(age, pars) {
+age_spline_gamma_dist <- function(age, pars) {
   if (!length(pars) %in% 3:4) {
     stop("'pars' must be of length 3 or 4")
   }
@@ -345,7 +345,7 @@ age_spline_gamma <- function(age, pars) {
 ##' @param age_end a vector denoting the end of each age bracket
 ##' @param pars a vector of length three giving the coefficients for `spline`
 ##' @param spline a spline function, options include `age_spline_polynomial`,
-##' `age_spline_gamma` or `age_spline_lognormal`
+##' `age_spline_gamma_dist` or `age_spline_lognormal`
 ##' @return vector giving mean of spline output for ages within each bracket
 ##' @export
 mean_age_spline <- function(age_start, age_end, pars, spline) {

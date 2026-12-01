@@ -53,7 +53,12 @@ upgrade_legacy_parameters <- function(pars) {
   pars$rel_symptoms <- 1
   pars$rel_scarlet_fever <- 1
   pars[names(no_study_parameters(n_group))] <- no_study_parameters(n_group)
-  pars$m_school <- matrix(0, n_group, n_group)
+  ## The contact matrix was the per-capita matrix C, held fixed; the model
+  ## now takes the pairwise contact intensity gamma = C[i, j] / N[j], which
+  ## gives the same contacts while the age groups are the size they start at
+  pars$gamma <- pars$m / rep(pars$N0, each = n_group)
+  pars$m <- NULL
+  pars$gamma_school <- matrix(0, n_group, n_group)
   pars$school_open <- 1
   pars$omega <- matrix(pars$omega, n_group, 1)
   pars[names(no_igas_age_parameters(n_group))] <-
