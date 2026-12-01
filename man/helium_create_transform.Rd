@@ -15,5 +15,8 @@ A function that converts a list of fitted parameters into the
 list of parameters required by the \link{model}
 }
 \description{
-Create transform function for helium model
+The fitted parameters can include \verb{rel_igas_<band>} for the
+bands of age of \code{\link[=helium_igas_age_bands]{helium_igas_age_bands()}}: the risk of invasive disease
+on exposure in that band, relative to \code{p_I}. A band with no such
+parameter has a relative risk of one.
 }
