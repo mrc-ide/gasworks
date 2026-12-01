@@ -237,6 +237,8 @@ test_that("helium_create_transform", {
   pars <- transform(gas_pars)
 
   expect_equal(names(pars), unique(names(pars)))
+  ## rates of leaving the population are passed to the model as a matrix
+  dem_pars$omega <- matrix(dem_pars$omega, ncol = 1)
   expect_equal(pars[names(dem_pars)], dem_pars)
 })
 

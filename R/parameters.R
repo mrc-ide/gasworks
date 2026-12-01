@@ -64,7 +64,9 @@ check_gas_parameters <- function(pars, n_group = 1) {
     assert_dim(m, c(n_group, n_group))
     assert_nonnegative(m)
     assert_nonnegative(r_age, 1)
-    assert_length(omega, n_group)
+    if (!is.matrix(omega) || nrow(omega) != n_group) {
+      stop("'omega' must be a matrix with a row for each age group")
+    }
     assert_dim(m_school, c(n_group, n_group))
     assert_nonnegative(m_school)
     if (any(m_school > m)) {
@@ -72,8 +74,6 @@ check_gas_parameters <- function(pars, n_group = 1) {
     }
     assert_unit_interval(school_open)
     assert_unit_interval(kappa_school, 1)
-    assert_positive_integer(n_study, 1)
-    assert_dim(study_weight, c(n_study, n_group))
     assert_nonnegative(rel_igas, n_group)
     assert_positive_integer(n_igas_age, 1)
     assert_positive_integer(igas_age_n_day, 1)
@@ -81,6 +81,8 @@ check_gas_parameters <- function(pars, n_group = 1) {
     assert_unit_interval(igas_age_group)
     assert_dim(igas_age_window, c(n_igas_age, igas_age_n_day))
     assert_unit_interval(igas_age_window)
+    assert_positive_integer(n_study, 1)
+    assert_dim(study_weight, c(n_study, n_group))
     assert_unit_interval(study_weight)
     assert_nonnegative(all_cause_rate, n_group)
     assert_unit_interval(share_window)
@@ -183,6 +185,12 @@ model_parameters <- function(gas_pars, initial_pars = NULL,
   demographic_pars <- demographic_pars %||% demographic_parameters(n_group)
   pars <- c(demographic_pars, gas_pars)
 
+  ## the net rates of leaving the population can vary by day; rates that do
+  ## not are given as a vector, with a value for each age group
+  if (!is.matrix(pars$omega)) {
+    pars$omega <- matrix(pars$omega, ncol = 1)
+  }
+
   pars$exp_noise <- 1e6 # exponential noise parameter for observation dist
 
   # add fixed model parameters (i.e. not fitted)
@@ -226,6 +234,13 @@ model_parameters <- function(gas_pars, initial_pars = NULL,
   pars$school_open <- pars$school_open %||% 1
   pars$kappa_school <- pars$kappa_school %||% 0
 
+  ## invasive disease by age; by default the same risk at every age, and
+  ## no observations
+  no_igas <- no_igas_age_parameters(n_group)
+  for (nm in names(no_igas)) {
+    pars[[nm]] <- pars[[nm]] %||% no_igas[[nm]]
+  }
+
   ## studies of the share of pharyngitis that is GAS; by default none
   no_study <- no_study_parameters(n_group)
   for (nm in names(no_study)) {
@@ -234,13 +249,6 @@ model_parameters <- function(gas_pars, initial_pars = NULL,
 
   initial_pars <- initial_pars %||% initial_parameters(pars)
   pars <- c(pars, initial_pars)
-  ## invasive disease by age; by default the same risk at every age, and
-  ## no observations
-  no_igas <- no_igas_age_parameters(n_group)
-  for (nm in names(no_igas)) {
-    pars[[nm]] <- pars[[nm]] %||% no_igas[[nm]]
-  }
-
   check_gas_parameters(pars, n_group)
   pars
 }

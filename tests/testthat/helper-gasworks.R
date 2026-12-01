@@ -55,6 +55,7 @@ upgrade_legacy_parameters <- function(pars) {
   pars[names(no_study_parameters(n_group))] <- no_study_parameters(n_group)
   pars$m_school <- matrix(0, n_group, n_group)
   pars$school_open <- 1
+  pars$omega <- matrix(pars$omega, n_group, 1)
   pars[names(no_igas_age_parameters(n_group))] <-
     no_igas_age_parameters(n_group)
   pars$U0 <- array(pars$U0, c(n_group, 1))
