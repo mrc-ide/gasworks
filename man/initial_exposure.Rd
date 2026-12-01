@@ -10,7 +10,8 @@ initial_exposure(pars)
 \item{pars}{A list of model parameters containing \code{n_class}, \code{N0},
 \code{prev_A}, \code{beta}, \code{m}, \code{theta_A}, \code{p_S}, \code{p_F}, \code{p_R}, the durations
 \code{delta_A}, \code{delta_E}, \code{delta_S}, \code{delta_P}, \code{delta_F} and \code{delta_R},
-\code{rel_susceptibility}, \code{rel_symptoms}, \code{alpha} and \code{r_age}}
+\code{rel_susceptibility}, \code{rel_symptoms}, \code{rel_scarlet_fever}, \code{alpha} and
+\code{r_age}}
 }
 \value{
 A matrix with a row for each age group and a column for each

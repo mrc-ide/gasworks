@@ -17,6 +17,8 @@ check_gas_parameters <- function(pars, n_group = 1) {
     assert_nonnegative(sigma, 1)
     assert_positive(t_s, 1)
     assert_unit_interval(p_S, 1)
+    assert_nonnegative(rel_scarlet_fever, n_class)
+    assert_unit_interval(p_F * rel_scarlet_fever, n_class)
     assert_unit_interval(p_R, 1)
     assert_unit_interval(p_I, 1)
     assert_unit_interval(p_F, 1)
@@ -125,16 +127,19 @@ no_gas_parameters <- function(n_group = 1) {
 ##'   * Partial immunity that accumulates with exposure. The population is
 ##'     divided into `n_class` exposure classes by the number of infections
 ##'     that each person has completed. Each completed infection (with or
-##'     without symptoms) multiplies susceptibility to infection by `eta_U`
-##'     and the probability that an infection is symptomatic by `eta_S`, up
-##'     to `n_class - 1` infections. The effect of each class can instead be
-##'     given directly, as vectors `rel_susceptibility` and `rel_symptoms`.
+##'     without symptoms) multiplies susceptibility to infection by `eta_U`,
+##'     the probability that an infection is symptomatic by `eta_S`, and
+##'     the probability that a symptomatic infection becomes scarlet fever
+##'     by `eta_F`, up to `n_class - 1` infections. The effect of each class
+##'     can instead be given directly, as vectors `rel_susceptibility`,
+##'     `rel_symptoms` and `rel_scarlet_fever`.
 ##'     The default, one class, has no partial immunity.
 ##'   * A period of complete immunity (lasting `delta_R` days on average)
 ##'     that follows every symptomatic infection, and a proportion `p_R` of
 ##'     asymptomatic infections. The default, a duration of zero, has none.
 ##' @param gas_pars A list of named model parameters. Those describing
-##'   immunity (`n_class`, `eta_U`, `eta_S`, `delta_R`, `p_R` and `prev_R`)
+##'   immunity (`n_class`, `eta_U`, `eta_S`, `eta_F`, `delta_R`, `p_R` and
+##'   `prev_R`)
 ##'   are optional.
 ##' @param initial_pars default NULL uses [initial_parameters()] to
 ##' calculate the starting position
@@ -179,6 +184,8 @@ model_parameters <- function(gas_pars, initial_pars = NULL,
   pars$k_hpr <- pars$k_hpr %||% 1
   pars$k_gp_sf <- pars$k_gp_sf %||% 1
   pars$gp_sf_background <- pars$gp_sf_background %||% 0
+  pars$rel_scarlet_fever <- pars$rel_scarlet_fever %||%
+    exposure_effect(pars$eta_F %||% 1, pars$n_class)
 
   initial_pars <- initial_pars %||% initial_parameters(pars)
   pars <- c(pars, initial_pars)

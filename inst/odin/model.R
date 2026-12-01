@@ -10,8 +10,9 @@ n_group <- parameter(1, type = "integer", constant = TRUE)
 ## Exposure classes. The population is divided by the number of infections
 ## that each person has completed: none, one, two, ... up to n_class - 1 or
 ## more (the last class is absorbing). Immunity is partial and accumulates
-## with exposure: each class has a susceptibility to infection, and a
-## probability of symptoms if infected, relative to those of people who have
+## with exposure: each class has a susceptibility to infection, a
+## probability of symptoms if infected, and a probability that a symptomatic
+## infection becomes scarlet fever, relative to those of people who have
 ## never been infected. Any infection, symptomatic or not, moves a person up
 ## one class when it ends. A person keeps the class they were infected in
 ## until then, so that an infected person's class counts the infections they
@@ -22,7 +23,8 @@ n_group <- parameter(1, type = "integer", constant = TRUE)
 n_class <- parameter(1, type = "integer", constant = TRUE)
 rel_susceptibility <- parameter()
 rel_symptoms <- parameter()
-dim(rel_susceptibility, rel_symptoms) <- n_class
+rel_scarlet_fever <- parameter()
+dim(rel_susceptibility, rel_symptoms, rel_scarlet_fever) <- n_class
 
 ## Daily time-varying inputs; values are held at their last entry after the
 ## end of the series, and at their first before time zero (the model can be
@@ -247,12 +249,13 @@ n_R[, , ] <- Binomial(R[i, j, k] + dem_R[i, j, k], p_leave_R)
 n_I[] <- Binomial(N[i] + dem_N[i], 1 - exp(-r_I[i] * dt_week))
 
 ## Draw the numbers of transitions between compartments. The probability
-## that an infection is symptomatic depends on the exposure class.
+## that an infection is symptomatic, and that a symptomatic infection
+## becomes scarlet fever, depend on the exposure class.
 n_UE[, ] <- Binomial(n_U[i, j], p_S * rel_symptoms[j])
 n_UA[, ] <- n_U[i, j] - n_UE[i, j]
 n_AR[, ] <- Binomial(n_A[i, j, k_A], p_R)
 n_AU[, ] <- n_A[i, j, k_A] - n_AR[i, j]
-n_EP[, ] <- Binomial(n_E[i, j, k_E], p_F)
+n_EP[, ] <- Binomial(n_E[i, j, k_E], p_F * rel_scarlet_fever[j])
 n_ES[, ] <- n_E[i, j, k_E] - n_EP[i, j]
 n_SR[, ] <- n_S[i, j, k_S]
 n_PF[, ] <- n_P[i, j, k_P]
