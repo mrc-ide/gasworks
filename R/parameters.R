@@ -12,6 +12,9 @@ check_gas_parameters <- function(pars, n_group = 1) {
   for (nm in names(no_study)) {
     pars[[nm]] <- pars[[nm]] %||% no_study[[nm]]
   }
+  pars$m_school <- pars$m_school %||% matrix(0, n_group, n_group)
+  pars$school_open <- pars$school_open %||% 1
+  pars$kappa_school <- pars$kappa_school %||% 0
   with(pars, {
     assert_positive_integer(n_class, 1)
     assert_nonnegative(rel_susceptibility, n_class)
@@ -58,6 +61,13 @@ check_gas_parameters <- function(pars, n_group = 1) {
     assert_nonnegative(m)
     assert_nonnegative(r_age, 1)
     assert_length(omega, n_group)
+    assert_dim(m_school, c(n_group, n_group))
+    assert_nonnegative(m_school)
+    if (any(m_school > m)) {
+      stop("'m_school' must not be greater than 'm'")
+    }
+    assert_unit_interval(school_open)
+    assert_unit_interval(kappa_school, 1)
     assert_positive_integer(n_study, 1)
     assert_dim(study_weight, c(n_study, n_group))
     assert_unit_interval(study_weight)
@@ -199,6 +209,11 @@ model_parameters <- function(gas_pars, initial_pars = NULL,
   ## the etiologic fraction is only needed for fitting to the rates of
   ## consultation for pharyngitis
   pars$phi_S <- pars$phi_S %||% rep(1, n_group)
+
+  ## school holidays; by default they have no effect on contact
+  pars$m_school <- pars$m_school %||% matrix(0, n_group, n_group)
+  pars$school_open <- pars$school_open %||% 1
+  pars$kappa_school <- pars$kappa_school %||% 0
 
   ## studies of the share of pharyngitis that is GAS; by default none
   no_study <- no_study_parameters(n_group)
