@@ -7,9 +7,10 @@
 ##' distribution is fitted, as the number of cases is fitted through the
 ##' weekly count at all ages.
 ##'
-##' The risk of invasive disease on exposure can differ between bands of
-##' age, through parameters named `rel_igas_<band>` for the bands of
-##' [helium_igas_age_bands()], each relative to `p_I` (see
+##' The risk of invasive disease on exposure can differ by age: either
+##' between bands of age, through parameters named `rel_igas_<band>` for the
+##' bands of [helium_igas_age_bands()], each relative to `p_I`, or along a
+##' curve with three parameters (see [igas_age_curve()] and
 ##' [helium_create_transform()]).
 ##' @param data The surveillance data, as passed to [helium_filter()], with
 ##' a column `model_week`: the observations must fall within the period it
@@ -109,10 +110,68 @@ helium_igas_age_bands <- function() {
        "45_64" = 11:14, "65_74" = 15:16, "75" = 17)
 }
 
-## The relative risk of invasive disease by age group of the model, from
-## the parameters rel_igas_<band>; NULL if there are none
+##' @title Curve for the risk of invasive disease by age
+##' @description The risk of invasive disease on exposure by age, relative
+##' to the risk at a reference age, as a curve with three parameters in
+##' place of a risk for each band of age (see [helium_igas_age_bands()]).
+##' The curve is the sum of a risk that falls exponentially from birth and a
+##' risk that rises exponentially with age, as in the Siler model of
+##' mortality by age:
+##'
+##' `g(age) = infant * exp(-decline * age) + exp(rise * (age - reference))`
+##'
+##' and the relative risk is `g(age) / g(reference)`. It is high in infancy,
+##' lowest in later childhood and rises through adult life.
+##'
+##' In the age-structured model the curve is used when the parameters
+##' `igas_age_infant`, `igas_age_decline` and `igas_age_rise` are given
+##' (see [helium_create_transform()]): the relative risk of an age group is
+##' the mean of the curve over its years of age, each taken at its middle,
+##' with those over 90 taken to be 90.
+##' @param age Ages, in years.
+##' @param infant The risk at birth that falls with age, relative to the
+##' risk that rises with age at the reference age.
+##' @param decline The rate at which the first falls with age, per year.
+##' @param rise The rate at which the second rises with age, per year.
+##' @param reference The age at which the relative risk is one.
+##' @return The risk at each age relative to that at the reference age.
+##' @export
+##' @examples
+##' igas_age_curve(c(0.5, 3, 12, 30, 60, 85), infant = 13, decline = 0.5,
+##'                rise = 0.05)
+igas_age_curve <- function(age, infant, decline, rise, reference = 30) {
+  assert_nonnegative(infant, 1)
+  assert_nonnegative(decline, 1)
+  assert_nonnegative(rise, 1)
+  g <- function(a) {
+    infant * exp(-decline * a) + exp(rise * (a - reference))
+  }
+  g(age) / g(reference)
+}
+
+## The relative risk of invasive disease by age group of the model: from the
+## curve igas_age_curve() if its parameters are given, or else from the
+## parameters rel_igas_<band>; NULL if there are neither
 helium_rel_igas <- function(pars) {
   bands <- helium_igas_age_bands()
+  curve <- c("igas_age_infant", "igas_age_decline", "igas_age_rise")
+  if (any(curve %in% names(pars))) {
+    if (!all(curve %in% names(pars))) {
+      stop(sprintf("the curve for invasive disease by age needs all of %s",
+                   paste(sprintf("'%s'", curve), collapse = ", ")))
+    }
+    if (any(grepl("^rel_igas_", names(pars)))) {
+      stop(paste("give the risk of invasive disease by age as a curve",
+                 "('igas_age_*') or by band ('rel_igas_*'), not both"))
+    }
+    groups <- helium_age_groups()
+    return(vapply(seq_len(groups$n_group), function(i) {
+      ## each year of age in the group at its middle; those over 90 as 90
+      age <- seq(groups$age_start[[i]], groups$age_end[[i]] - 1)
+      mean(igas_age_curve(pmin(age, 90) + 0.5, pars$igas_age_infant,
+                          pars$igas_age_decline, pars$igas_age_rise))
+    }, numeric(1)))
+  }
   nms <- paste0("rel_igas_", names(bands))
   unknown <- setdiff(grep("^rel_igas_", names(pars), value = TRUE), nms)
   if (length(unknown) > 0) {

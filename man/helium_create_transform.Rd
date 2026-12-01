@@ -18,5 +18,8 @@ list of parameters required by the \link{model}
 The fitted parameters can include \verb{rel_igas_<band>} for the
 bands of age of \code{\link[=helium_igas_age_bands]{helium_igas_age_bands()}}: the risk of invasive disease
 on exposure in that band, relative to \code{p_I}. A band with no such
-parameter has a relative risk of one.
+parameter has a relative risk of one. Alternatively they can include
+\code{igas_age_infant}, \code{igas_age_decline} and \code{igas_age_rise}, the
+parameters of \code{\link[=igas_age_curve]{igas_age_curve()}}, which then gives the risk in every
+age group relative to \code{p_I} (the risk at the age of 30).
 }

@@ -1,3 +1,7 @@
+# gasworks 0.9.0
+
+* The risk of invasive disease on exposure can follow a curve by age with three parameters, in place of a risk for each of the eight bands of age: the fitted parameters `igas_age_infant`, `igas_age_decline` and `igas_age_rise` (see `helium_create_transform()`) are those of the new function `igas_age_curve()`, the sum of a risk that falls exponentially from birth and one that rises exponentially with age, relative to the risk at the age of 30. The relative risk of an age group is the mean of the curve over its years of age. The parameters `rel_igas_<band>` remain as the alternative; the two cannot be given together.
+
 # gasworks 0.8.0
 
 * The age-structured model has 17 age groups: those under five are divided into under one and one to four (`helium_age_groups()`). The age bands of UK GP surveillance are therefore seven, with `00` and `01_04` in place of `04`: each model output and data stream that ended `_04` is replaced by two, ending `_00` and `_01_04` (for example `daily_scarlet_fever_rate_00` and `daily_scarlet_fever_rate_01_04`). The bands of age for invasive disease (`helium_igas_age_bands()`) are eight, with parameters `rel_igas_00` and `rel_igas_01_04` in place of `rel_igas_04`; a parameter for a band that does not exist is now an error.

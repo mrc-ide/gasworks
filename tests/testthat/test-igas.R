@@ -344,3 +344,78 @@ test_that("the relative risk of invasive disease can be fitted", {
                  monty::monty_model_density(likelihood,
                                             c(pars$p_I, 2, 1, 0.05)))
 })
+
+test_that("the risk of invasive disease can follow a curve by age", {
+  ## one at the reference age, whatever the parameters
+  expect_equal(igas_age_curve(30, 13, 0.5, 0.05), 1)
+  expect_equal(igas_age_curve(50, 2, 0.1, 0.03, reference = 50), 1)
+  ## the sum of a risk that falls from birth and one that rises with age
+  age <- c(0.5, 3, 12, 30, 60, 85)
+  g <- function(a) 13 * exp(-0.5 * a) + exp(0.05 * (a - 30))
+  expect_equal(igas_age_curve(age, 13, 0.5, 0.05), g(age) / g(30))
+  ## high in infancy, lowest in childhood, rising through adult life
+  x <- igas_age_curve(0:90, 13, 0.5, 0.05)
+  lowest <- which.min(x)
+  expect_true(lowest > 5 && lowest < 20)
+  expect_true(all(diff(x[seq_len(lowest)]) < 0))
+  expect_true(all(diff(x[lowest:91]) > 0))
+  expect_gt(x[[1]], 5)
+  expect_gt(x[[86]], 5)
+  ## with no infant risk it only rises, and with no rise it is flat in
+  ## adults
+  expect_equal(igas_age_curve(age, 0, 0.5, 0.05), exp(0.05 * (age - 30)))
+  expect_equal(igas_age_curve(c(40, 80), 13, 5, 0), c(1, 1))
+  expect_error(igas_age_curve(age, -1, 0.5, 0.05))
+  expect_error(igas_age_curve(age, 13, -0.5, 0.05))
+  expect_error(igas_age_curve(age, 13, 0.5, -0.05))
+  expect_error(igas_age_curve(age, c(1, 2), 0.5, 0.05))
+})
+
+test_that("the curve gives the relative risk of each age group", {
+  pars <- example_helium_parameters()
+  transform <- helium_create_transform(NULL)
+  curve <- list(igas_age_infant = 13, igas_age_decline = 0.5,
+                igas_age_rise = 0.05)
+  rel <- transform(c(pars, curve))$rel_igas
+  groups <- helium_age_groups()
+  expect_length(rel, groups$n_group)
+  f <- function(age) igas_age_curve(age, 13, 0.5, 0.05)
+  ## the mean over the years of age in a group, each at its middle
+  expect_equal(rel[[1]], f(0.5))
+  expect_equal(rel[[2]], mean(f(c(1.5, 2.5, 3.5, 4.5))))
+  expect_equal(rel[[8]], mean(f(30:34 + 0.5)))
+  ## those over 90 are taken to be 90
+  expect_equal(rel[[17]], mean(f(c(75:90, rep(90, 9)) + 0.5)))
+  expect_lt(rel[[17]], mean(f(75:99 + 0.5)))
+  ## it reaches the model, and changes invasive disease by age as the same
+  ## relative risks given directly would
+  p_curve <- transform(c(pars, curve))
+  p_direct <- transform(pars)
+  p_direct$rel_igas <- rel
+  expect_equal(p_curve$rel_igas, p_direct$rel_igas)
+
+  ## all three parameters are needed, and the curve cannot be mixed with
+  ## risks by band
+  expect_error(transform(c(pars, curve[1:2])),
+               "needs all of 'igas_age_infant', 'igas_age_decline'")
+  expect_error(transform(c(pars, curve, rel_igas_75 = 2)), "not both")
+  ## without either, the same risk at every age
+  expect_equal(transform(pars)$rel_igas, rep(1, groups$n_group))
+})
+
+test_that("the curve for invasive disease by age can be fitted", {
+  pars <- example_helium_parameters()
+  nms <- c("p_I", "igas_age_infant", "igas_age_decline", "igas_age_rise")
+  fixed <- pars[setdiff(names(pars), c(nms, "q_F"))]
+  packer <- helium_packer(nms, NULL, fixed = fixed)
+  p <- packer$unpack(c(1e-4, 13, 0.5, 0.05))
+  expect_equal(p$rel_igas,
+               helium_rel_igas(list(igas_age_infant = 13,
+                                    igas_age_decline = 0.5,
+                                    igas_age_rise = 0.05)))
+  expect_equal(p$p_I, 1e-4)
+  ## and the model runs with it
+  sys <- dust2::dust_system_create(model, p, deterministic = TRUE)
+  dust2::dust_system_set_state_initial(sys)
+  expect_silent(dust2::dust_system_run_to_time(sys, 14))
+})
