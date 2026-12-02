@@ -4,21 +4,38 @@
 ##' @return A list of named model parameters
 ##' @export
 helium_age_groups <- function() {
-  age <- c(seq(0, 75, 5), 100)
+  ## under 1, 1-4, then bands of five years to 75 and over
+  age <- c(0, 1, seq(5, 75, 5), 100)
 
   # map to UKHSA age groupings
   idx <- list(
-    "04"    = 1,     #[0,5)
-    "05_14" = 2:3,   #[5,10), [10,15)
-    "15_44" = 4:9,   #[15,20), [20,25), [25,30), [30,35), [35,40), [40,45)
-    "45_64" = 10:13, #[45,50), [50,55), [55,60), [60,65)
-    "65_74" = 14:15, #[65,70), [70,75)
-    "75"    = 16)    #[75)
+    "00"    = 1,     #[0,1)
+    "01_04" = 2,     #[1,5)
+    "05_14" = 3:4,   #[5,10), [10,15)
+    "15_44" = 5:10,  #[15,20), [20,25), [25,30), [30,35), [35,40), [40,45)
+    "45_64" = 11:14, #[45,50), [50,55), [55,60), [60,65)
+    "65_74" = 15:16, #[65,70), [70,75)
+    "75"    = 17)    #[75)
 
   list(age_start = age[-length(age)],
        age_end = age[-1],
        n_group = length(age) - 1,
        idx_ukhsa = idx)
+}
+
+## Membership of the UKHSA age bands, as the model parameter `ukhsa_band`: a
+## matrix with a row for each band and a column for each age group of the
+## model, 1 where the group is in the band. All zero unless the model has
+## the age groups of helium_age_groups().
+helium_ukhsa_band <- function(n_group) {
+  groups <- helium_age_groups()
+  ret <- matrix(0, length(groups$idx_ukhsa), n_group)
+  if (n_group == groups$n_group) {
+    for (b in seq_along(groups$idx_ukhsa)) {
+      ret[b, groups$idx_ukhsa[[b]]] <- 1
+    }
+  }
+  ret
 }
 
 example_helium_parameters <- function() {
@@ -74,10 +91,12 @@ helium_saved_states <- function() {
 ##' states in [helium_saved_states()].
 ##' @param observed Observed data. This will be a list with elements:
 ##' `scarlet_fever_cases`, `igas_inc`, `daily_pharyngitis_rate`,
-##' `daily_pharyngitis_rate_04`, `daily_pharyngitis_rate_05_14`,
+##' `daily_pharyngitis_rate_00`, `daily_pharyngitis_rate_01_04`,
+##' `daily_pharyngitis_rate_05_14`,
 ##' `daily_pharyngitis_rate_15_44`, `daily_pharyngitis_rate_45_64`,
 ##' `daily_pharyngitis_rate_65_74`, `daily_pharyngitis_rate_75`,
-##' `daily_scarlet_fever_rate_04`, `daily_scarlet_fever_rate_05_14`,
+##' `daily_scarlet_fever_rate_00`, `daily_scarlet_fever_rate_01_04`,
+##' `daily_scarlet_fever_rate_05_14`,
 ##' `daily_scarlet_fever_rate_15_44`, `daily_scarlet_fever_rate_45_64`,
 ##' `daily_scarlet_fever_rate_65_74`, `daily_scarlet_fever_rate_75`
 ##' @param pars A list of parameters, as created by [model_parameters()]
@@ -292,6 +311,14 @@ helium_get_spline_coefficients <- function(name, pars, prefix = "b") {
 ##' bands of age of [helium_igas_age_bands()]: the risk of invasive disease
 ##' on exposure in that band, relative to `p_I`. A band with no such
 ##' parameter has a relative risk of one.
+##'
+##' They can also include `rel_scarlet_fever_<band>` for the UKHSA bands of
+##' age (`00`, `01_04`, `05_14`, `15_44`, `45_64`, `65_74` and `75`): the
+##' probability that a symptomatic infection becomes scarlet fever in that
+##' band, relative to `p_F` (and in addition to the effect of the exposure
+##' class). A band with no such parameter has a relative probability of
+##' one. Scarlet fever is uncommon in infants, who have had few infections
+##' and so, by exposure alone, would have the most.
 ##' @inheritParams hydrogen_create_transform
 ##' @return A function that converts a list of fitted parameters into the
 ##' list of parameters required by the [model]
@@ -319,6 +346,9 @@ helium_create_transform <- function(demographic_pars) {
     ## the risk of invasive disease on exposure, where it differs by age
     pars$rel_igas <- helium_rel_igas(pars)
 
+    ## the probability of scarlet fever, where it differs by age
+    pars$rel_scarlet_fever_age <- helium_rel_scarlet_fever(pars)
+
     ## time-varying rate of reporting SF
     pars$q_F <- reporting_probability(pars$q_F_2014, pars$q_F_2020)
 
@@ -336,4 +366,28 @@ helium_create_transform <- function(demographic_pars) {
 ##' @export
 helium_packer <- function(names, demographic_pars, fixed = NULL) {
   create_packer(names, helium_create_transform(demographic_pars), fixed)
+}
+
+## The probability of scarlet fever relative to p_F by age group of the
+## model, from the parameters rel_scarlet_fever_<band>; NULL if there are
+## none
+helium_rel_scarlet_fever <- function(pars) {
+  groups <- helium_age_groups()
+  bands <- groups$idx_ukhsa
+  nms <- paste0("rel_scarlet_fever_", names(bands))
+  unknown <- setdiff(grep("^rel_scarlet_fever_", names(pars), value = TRUE),
+                     c(nms, "rel_scarlet_fever_age"))
+  if (length(unknown) > 0) {
+    stop(sprintf("unknown parameter %s: the bands of age are %s",
+                 paste(sprintf("'%s'", unknown), collapse = ", "),
+                 paste(names(bands), collapse = ", ")))
+  }
+  if (!any(nms %in% names(pars))) {
+    return(pars$rel_scarlet_fever_age)
+  }
+  ret <- rep(1, groups$n_group)
+  for (i in which(nms %in% names(pars))) {
+    ret[bands[[i]]] <- pars[[nms[[i]]]]
+  }
+  ret
 }

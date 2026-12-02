@@ -97,7 +97,7 @@ test_that("there are no infections when A0 = 0", {
 
 test_that("there are no symptomatic infections when p_S = 0", {
   pars <- example_parameters()
-  pars$p_S <- 0
+  pars$p_symptoms[] <- 0
   y <- model_simulate(pars, 7, n_particles = 5, seed = 1L)
 
   expect_true(all(y["E", , ] == 0))
@@ -115,7 +115,7 @@ test_that("there are no symptomatic infections when p_S = 0", {
 
 test_that("there are no asymptomatic infections when p_S = 1", {
   pars <- example_parameters()
-  pars$p_S <- 1
+  pars$p_symptoms[] <- 1
   pars$E0[] <- pars$A0
   pars$A0[] <- 0
   y <- model_simulate(pars, 7, n_particles = 5, seed = 1L)
@@ -153,7 +153,7 @@ test_that("there is no iGAS when p_I = 0", {
 
 test_that("there is no scarlet fever when p_F = 0", {
   pars <- example_parameters()
-  pars$p_F <- 0
+  pars$p_scarlet_fever[] <- 0
   y <- model_simulate(pars, 7, n_particles = 5, seed = 1L)
 
   expect_true(all(y["A", , ] > 0))
@@ -173,7 +173,7 @@ test_that("there is no scarlet fever when p_F = 0", {
 
 test_that("there is no pharyngitis when p_F = 1", {
   pars <- example_parameters()
-  pars$p_F <- 1
+  pars$p_scarlet_fever[] <- 1
   y <- model_simulate(pars, 7, n_particles = 5, seed = 1L)
 
   expect_true(all(y["A", , ] > 0))
@@ -193,7 +193,7 @@ test_that("there is no pharyngitis when p_F = 1", {
 
 test_that("there is no immunity when p_S = 0 and p_R = 0", {
   pars <- example_parameters()
-  pars$p_S <- 0
+  pars$p_symptoms[] <- 0
   pars$p_R <- 0
   pars$R0[] <- 0
   y <- model_simulate(pars, 7, n_particles = 5, seed = 1L)
@@ -277,9 +277,11 @@ test_that("etiologic_fraction outputs_correctly", {
   y <- model_simulate(pars, 7, n_particles = 5, seed = 1L)
   expect_equal(y["etiologic_fraction", , ], rep(pars$phi_S, 5))
 
-  pars <- example_parameters(16)
+  ## the fraction is output by band with the age groups of helium
+  pars <- example_parameters(helium_age_groups()$n_group)
   y <- model_simulate(pars, 7, n_particles = 5, seed = 1L)
 
+  expect_length(grep("^etio", rownames(y)), 8)
   expect_true(all(y[grep("^etio", rownames(y)), , ] == pars$phi_S[1]))
 })
 
@@ -296,14 +298,14 @@ test_that("can vary probabililty of reporting over time", {
 })
 
 
-test_that("rates are calculated correctly when n_group == 16", {
-  pars <- example_parameters(16)
+test_that("rates are calculated correctly when n_group == 17", {
+  pars <- example_parameters(17)
   pars$omega[] <- 0
   pars$alpha <- 0
   pars$delta_F <- Inf
   pars$delta_S <- Inf
   pars$p_T <- 0.1
-  pars$prev_A <- pars$prev_A <- seq(0.1, 0.2, length.out = 16)
+  pars$prev_A <- pars$prev_A <- seq(0.1, 0.2, length.out = 17)
   ip <- initial_parameters(pars)
   pars[names(ip)] <- ip
   y <- model_simulate(pars, seq(0, by = 7, length.out = 5),
@@ -334,7 +336,8 @@ test_that("rates are calculated correctly when n_group == 16", {
     y["gas_pharyngitis_inc", , ] * pars$p_T)
 
   age <- helium_age_groups()$age_start
-  N_04   <- colSums(N[age < 5, , , drop = FALSE])
+  N_00    <- colSums(N[age < 1, , , drop = FALSE])
+  N_01_04 <- colSums(N[age >= 1 & age < 5, , , drop = FALSE])
   N_5_14  <- colSums(N[age >= 5 & age < 15, , , drop = FALSE])
   N_15_44 <- colSums(N[age >= 15 & age < 45, , , drop = FALSE])
   N_45_64 <- colSums(N[age >= 45 & age < 65, , , drop = FALSE])
@@ -342,11 +345,13 @@ test_that("rates are calculated correctly when n_group == 16", {
   N_75    <- colSums(N[age >= 75, , , drop = FALSE])
 
 
-  expect_equivalent(N_04 + N_5_14 + N_15_44 + N_45_64 + N_65_74 + N_75,
-                    colSums(N))
+  expect_equivalent(
+    N_00 + N_01_04 + N_5_14 + N_15_44 + N_45_64 + N_65_74 + N_75,
+    colSums(N))
 
   expect_equivalent(y["gas_pharyngitis_inc", , ] * pars$p_T,
-    (y["daily_gas_pharyngitis_rate_04", , ] * N_04 +
+    (y["daily_gas_pharyngitis_rate_00", , ] * N_00 +
+       y["daily_gas_pharyngitis_rate_01_04", , ] * N_01_04 +
        y["daily_gas_pharyngitis_rate_05_14", , ] * N_5_14 +
        y["daily_gas_pharyngitis_rate_15_44", , ] * N_15_44 +
        y["daily_gas_pharyngitis_rate_45_64", , ] * N_45_64 +
@@ -354,7 +359,8 @@ test_that("rates are calculated correctly when n_group == 16", {
        y["daily_gas_pharyngitis_rate_75", , ] * N_75) * 7 / 1e5)
 
   expect_equivalent(y["scarlet_fever_inc", , ],
-    (y["daily_scarlet_fever_rate_04", , ] * N_04 +
+    (y["daily_scarlet_fever_rate_00", , ] * N_00 +
+       y["daily_scarlet_fever_rate_01_04", , ] * N_01_04 +
        y["daily_scarlet_fever_rate_05_14", , ] * N_5_14 +
        y["daily_scarlet_fever_rate_15_44", , ] * N_15_44 +
        y["daily_scarlet_fever_rate_45_64", , ] * N_45_64 +
@@ -362,7 +368,8 @@ test_that("rates are calculated correctly when n_group == 16", {
        y["daily_scarlet_fever_rate_75", , ] * N_75) * 7 / 1e5)
 
   expect_equivalent(y["scarlet_fever_inc", , ],
-       y["scarlet_fever_inc_04", , ] +
+       y["scarlet_fever_inc_00", , ] +
+       y["scarlet_fever_inc_01_04", , ] +
        y["scarlet_fever_inc_05_14", , ] +
        y["scarlet_fever_inc_15_44", , ] +
        y["scarlet_fever_inc_45_64", , ] +
@@ -374,7 +381,7 @@ test_that("rates are calculated correctly when n_group == 16", {
 test_that("aging works", {
   pars <- model_parameters(no_gas_parameters(10))
   pars$alpha <- pars$omega[] <- 0
-  pars$r_age <- 7 # everyone ages a group per day
+  pars$r_age[] <- 7 # everyone ages a group per day
   pars[grep("delta", names(pars))] <- Inf # no movement between compartments
   pars[grep("^k_", names(pars))] <- 1 # all exponential
   init <- initial_parameters(pars)
@@ -406,6 +413,66 @@ test_that("aging works", {
   for (i in unique(substr(model_compartments(), 1, 1))) {
     check_compartment_aging(i, pars)
   }
+})
+
+test_that("people leave each age group at its own rate of ageing", {
+  ## A closed population with nobody infected: 10% of the first age group
+  ## and 5% of the second age each day (the rates are per week)
+  r_age <- 7 * c(0.1, 0.05, 0.3)
+  dem_pars <- list(N0 = c(1e6, 2e5, 0), alpha = 0, omega = rep(0, 3),
+                   r_age = r_age, gamma = matrix(1 / 1.2e6, 3, 3))
+  pars <- model_parameters(no_gas_parameters(3), demographic_pars = dem_pars)
+  expect_equal(pars$r_age, r_age)
+
+  n <- function(pars, deterministic = TRUE) {
+    y <- model_simulate(pars, 0:3, seed = 1L, deterministic = deterministic)
+    unname(y[grep("^N[0-9]+$", rownames(y)), 1, ])
+  }
+  ## day by day: 100000, 90000 then 81000 leave the first group, and
+  ## 10000, 14500 then 18275 the second. All are whole numbers of people,
+  ## so that the model's rounding of the number ageing changes nothing.
+  expected <- cbind(c(1e6, 2e5, 0),
+                    c(900000, 290000, 10000),
+                    c(810000, 365500, 24500),
+                    c(729000, 428225, 42775))
+  expect_equal(n(pars), expected)
+  ## ageing is not random
+  expect_equal(n(pars, deterministic = FALSE), expected)
+
+  ## nobody ages out of the last group, whatever its rate
+  pars$r_age[[3]] <- 0
+  expect_equal(n(pars), expected)
+  ## and the rates are not interchangeable
+  pars$r_age <- rev(r_age)
+  expect_false(isTRUE(all.equal(n(pars), expected)))
+})
+
+test_that("a single rate of ageing applies to every age group", {
+  dem_pars <- list(N0 = c(1e6, 2e5, 0), alpha = 0, omega = rep(0, 3),
+                   r_age = 0.7, gamma = matrix(1 / 1.2e6, 3, 3))
+  gas_pars <- no_gas_parameters(3)
+  pars <- model_parameters(gas_pars, demographic_pars = dem_pars)
+  expect_equal(pars$r_age, rep(0.7, 3))
+  y <- model_simulate(pars, 0:3, seed = 1L, deterministic = TRUE)
+
+  dem_pars$r_age <- rep(0.7, 3)
+  pars3 <- model_parameters(gas_pars, demographic_pars = dem_pars)
+  expect_identical(pars3, pars)
+  ## 10% of each of the first two groups age each day
+  n <- unname(y[grep("^N[0-9]+$", rownames(y)), 1, ])
+  expect_equal(n[, 2], c(900000, 280000, 20000))
+
+  ## otherwise there must be a rate for each age group, none negative
+  bad <- function(r_age) {
+    dem_pars$r_age <- r_age
+    model_parameters(gas_pars, demographic_pars = dem_pars)
+  }
+  expect_error(bad(c(0.7, 0.7)), "r_age")
+  expect_error(bad(rep(0.7, 4)), "r_age")
+  expect_error(bad(c(0.7, -0.1, 0.7)), "r_age")
+  ## as must the model itself
+  pars$r_age <- 0.7
+  expect_error(dust2::dust_system_create(model, pars), "r_age")
 })
 
 test_that("aging does not affect model dynamics", {

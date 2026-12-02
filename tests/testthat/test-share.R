@@ -49,28 +49,32 @@ test_that("studies are prepared for the model", {
 
   ## the mean observed rate, by UKHSA group and by model age group
   expect_equal(x$all_cause_rate,
-               setNames(100 * (10 * 1:6 + 6.5), ukhsa_age_group_names()))
+               setNames(100 * (10 * 1:7 + 6.5), ukhsa_age_group_names()))
   p <- x$parameters
-  expect_setequal(names(p), names(no_study_parameters(16)))
+  expect_setequal(names(p), names(no_study_parameters(17)))
   expect_equal(p$n_study, 6)
   expect_equal(p$all_cause_rate * 1e5,
-               rep(100 * (10 * 1:6 + 6.5), lengths(groups$idx_ukhsa)))
+               rep(100 * (10 * 1:7 + 6.5), lengths(groups$idx_ukhsa)))
 
   ## every day of every week is counted
   expect_equal(p$share_window, rep(1, 84))
 
   ## the proportion of each model age group in each study
   w <- p$study_weight
-  expect_equal(dim(w), c(6, 16))
-  expect_equal(w[1, ], c(1, rep(0, 15)))
-  expect_equal(w[2, ], c(0, 4 / 5, 1 / 5, rep(0, 13)))
-  expect_equal(w[3, ], c(0, 0, 0, 4 / 5, 1, 1, 1, 1, 1 / 5, rep(0, 7)))
-  expect_equal(w[4, ], c(rep(0, 8), 4 / 5, rep(1, 7)))
-  expect_equal(w[5, ], rep(1, 16))
-  expect_equal(w[6, ], c(0, 1, 1, rep(0, 13)))
-  ## ages need not be whole years
+  expect_equal(dim(w), c(6, 17))
+  expect_equal(w[1, ], c(1, 1, rep(0, 15)))
+  expect_equal(w[2, ], c(0, 0, 4 / 5, 1 / 5, rep(0, 13)))
+  expect_equal(w[3, ], c(0, 0, 0, 0, 4 / 5, 1, 1, 1, 1, 1 / 5, rep(0, 7)))
+  expect_equal(w[4, ], c(rep(0, 9), 4 / 5, rep(1, 7)))
+  expect_equal(w[5, ], rep(1, 17))
+  expect_equal(w[6, ], c(0, 0, 1, 1, rep(0, 13)))
+  ## ages need not be whole years: from 0.5 to the end of the year of age 1
+  ## is half of the first age group (under 1) and a quarter of the next (1-4)
   expect_equal(study_weight(data.frame(age_start = 0.5, age_end = 1), groups),
-               matrix(c(0.3, rep(0, 15)), 1))
+               matrix(c(0.5, 0.25, rep(0, 15)), 1))
+  ## infants alone are the whole of the first age group, and no other
+  expect_equal(study_weight(data.frame(age_start = 0, age_end = 0), groups),
+               matrix(c(1, rep(0, 16)), 1))
 })
 
 test_that("the weeks used for the share can be chosen", {
@@ -78,14 +82,14 @@ test_that("the weeks used for the share can be chosen", {
   x <- helium_studies(data, share_studies(), model_week = c(3:4, 9))
   expect_equal(x$model_week, c(3:4, 9))
   expect_equal(x$all_cause_rate,
-               setNames(100 * (10 * 1:6 + 16 / 3), ukhsa_age_group_names()))
+               setNames(100 * (10 * 1:7 + 16 / 3), ukhsa_age_group_names()))
   ## week w is the seven days before day 7 * w; the vector starts at day 0
   days <- c(14:27, 56:62)
   expect_equal(which(x$parameters$share_window == 1), days + 1)
   expect_length(x$parameters$share_window, 84)
 
   ## by default, the weeks in which every age group has a rate
-  data$daily_pharyngitis_rate_04[c(1, 12)] <- NA
+  data$daily_pharyngitis_rate_00[c(1, 12)] <- NA
   data$daily_pharyngitis_rate_75[6] <- NA
   x <- helium_studies(data, share_studies())
   expect_equal(x$model_week, c(2:5, 7:11))
@@ -120,7 +124,7 @@ test_that("studies are checked", {
   expect_error(helium_studies(transform(data, model_week = model_week - 1),
                               studies, model_week = 0:3),
                "'model_week' must be at least 1")
-  data$daily_pharyngitis_rate_04[2:3] <- NA
+  data$daily_pharyngitis_rate_01_04[2:3] <- NA
   expect_error(
     helium_studies(data, studies, model_week = 1:4),
     "the rate of pharyngitis is missing for some age groups in 2 of the weeks")
@@ -133,7 +137,7 @@ test_that("the model has no studies by default", {
   expect_equal(no_study_parameters(3),
                list(n_study = 1L, study_weight = matrix(0, 1, 3),
                     all_cause_rate = rep(0, 3), share_window = 0))
-  for (n_group in c(1, 16)) {
+  for (n_group in c(1, 17)) {
     gas <- example_gas_parameters(n_group)
     pars <- model_parameters(gas, n_group = n_group)
     expect_equal(pars[names(no_study_parameters(n_group))],
@@ -145,19 +149,19 @@ test_that("the model has no studies by default", {
   }
   ## the etiologic fraction is not needed
   gas$phi_S <- NULL
-  expect_equal(model_parameters(gas, n_group = 16)$phi_S, rep(1, 16))
+  expect_equal(model_parameters(gas, n_group = 17)$phi_S, rep(1, 17))
 
   ## the parameters that describe studies are checked
   bad <- function(...) {
     gas[names(list(...))] <- list(...)
-    model_parameters(gas, n_group = 16)
+    model_parameters(gas, n_group = 17)
   }
   expect_error(bad(n_study = 2))
   expect_error(bad(n_study = 0))
-  expect_error(bad(study_weight = matrix(0, 1, 15)))
-  expect_error(bad(study_weight = matrix(2, 1, 16)))
-  expect_error(bad(all_cause_rate = rep(0, 15)))
-  expect_error(bad(all_cause_rate = rep(-1, 16)))
+  expect_error(bad(study_weight = matrix(0, 1, 16)))
+  expect_error(bad(study_weight = matrix(2, 1, 17)))
+  expect_error(bad(all_cause_rate = rep(0, 16)))
+  expect_error(bad(all_cause_rate = rep(-1, 17)))
   expect_error(bad(share_window = c(0, 2)))
 })
 
@@ -204,7 +208,10 @@ test_that("consultations are counted over the weeks chosen", {
 
 test_that("the share is GAS consultations over those observed", {
   data <- share_data()
-  studies <- helium_studies(data, share_studies(), model_week = 2:11)
+  ## with a study of a single age group of the model (those aged 1-4)
+  one_group <- data.frame(age_start = 1, age_end = 4, N = 100, n = 30)
+  studies <- helium_studies(data, rbind(share_studies(), one_group),
+                            model_week = 2:11)
   pars <- share_pars(studies)
   y <- simulate_deterministic(pars, seq(0, 84, 7))
   w <- pars$study_weight
@@ -213,7 +220,7 @@ test_that("the share is GAS consultations over those observed", {
     gas <- pars$p_T * w %*% y$cum_gas_pharyngitis[, t]
     all <- w %*% (y$cum_person_days[, t] * pars$all_cause_rate)
     ifelse(all > 0, gas / all, 0)
-  }, numeric(6))
+  }, numeric(7))
   expect_equal(y$study_share, expected)
   expect_true(all(y$study_share[, 13] > 0))
   expect_true(all(y$study_share[, 1:2] == 0))
@@ -236,7 +243,10 @@ test_that("the share is GAS consultations over those observed", {
   expect_gt(y$study_share[5, 13], min(by_group))
   expect_lt(y$study_share[5, 13], max(by_group))
   ## and a study of one age group has that group's share
-  expect_equal(y$study_share[1, 13], by_group[[1]])
+  expect_equal(y$study_share[7, 13], by_group[[2]])
+  ## and one of the two youngest groups (under 5) is between theirs
+  expect_gt(y$study_share[1, 13], min(by_group[1:2]))
+  expect_lt(y$study_share[1, 13], max(by_group[1:2]))
 })
 
 test_that("the share recovers a known etiologic fraction", {
@@ -244,9 +254,10 @@ test_that("the share recovers a known etiologic fraction", {
   ## a known fraction, the model's share is that fraction
   data <- share_data(26)
   groups <- helium_age_groups()
-  fraction <- c(0.3, 0.5, 0.2, 0.15, 0.1, 0.25)
-  studies <- data.frame(age_start = c(0, 5, 15, 45, 65, 75),
-                        age_end = c(4, 14, 44, 64, 74, 100), N = 100, n = 20)
+  fraction <- c(0.4, 0.3, 0.5, 0.2, 0.15, 0.1, 0.25)
+  studies <- data.frame(age_start = c(0, 1, 5, 15, 45, 65, 75),
+                        age_end = c(0, 4, 14, 44, 64, 74, 100),
+                        N = 100, n = 20)
   pars <- share_pars(helium_studies(data, studies))
   y <- simulate_deterministic(pars, data$model_week * 7)
   for (i in seq_along(fraction)) {
@@ -261,17 +272,17 @@ test_that("the share recovers a known etiologic fraction", {
   ## population, which changes a little)
   expect_equal(y$study_share[, 26], fraction, tolerance = 0.02)
 
-  ## a study that spans two age groups lies between them, nearer the group
-  ## with more consultations
-  studies <- data.frame(age_start = 0, age_end = 14, N = 100, n = 20)
+  ## a study that spans two age bands (1-4 and 5-14) lies between them,
+  ## nearer the band with more consultations
+  studies <- data.frame(age_start = 1, age_end = 14, N = 100, n = 20)
   x <- helium_studies(data, studies, model_week = weeks)
   y <- simulate_deterministic(share_pars(x), data$model_week * 7)
-  n_all <- x$all_cause_rate[1:2] * c(sum(y$cum_person_days[1, 26]),
-                                     sum(y$cum_person_days[2:3, 26]))
-  expect_equal(y$study_share[1, 26], weighted.mean(fraction[1:2], n_all),
+  n_all <- x$all_cause_rate[2:3] * c(sum(y$cum_person_days[2, 26]),
+                                     sum(y$cum_person_days[3:4, 26]))
+  expect_equal(y$study_share[1, 26], weighted.mean(fraction[2:3], n_all),
                tolerance = 0.02)
-  expect_gt(y$study_share[1, 26], fraction[[1]])
-  expect_lt(y$study_share[1, 26], fraction[[2]])
+  expect_gt(y$study_share[1, 26], fraction[[2]])
+  expect_lt(y$study_share[1, 26], fraction[[3]])
 })
 
 test_that("counting starts at day zero when there is a burn-in", {
@@ -300,7 +311,7 @@ test_that("data are prepared with studies", {
 
   ## the model is not fitted to the rates of consultation for pharyngitis
   nms <- grep("^obs_daily_pharyngitis_rate", names(x), value = TRUE)
-  expect_length(nms, 7)
+  expect_length(nms, 8)
   expect_true(all(is.na(x[nms])))
   expect_false(all(is.na(x0[nms])))
   ## other data are unchanged

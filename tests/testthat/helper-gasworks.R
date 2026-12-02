@@ -50,8 +50,8 @@ upgrade_legacy_parameters <- function(pars) {
   n_group <- pars$n_group
   pars$n_class <- 1
   pars$rel_susceptibility <- 1
-  pars$rel_symptoms <- 1
-  pars$rel_scarlet_fever <- 1
+  pars$p_symptoms <- matrix(pars$p_S, n_group, 1)
+  pars$p_scarlet_fever <- matrix(pars$p_F, n_group, 1)
   pars[names(no_study_parameters(n_group))] <- no_study_parameters(n_group)
   ## The contact matrix was the per-capita matrix C, held fixed; the model
   ## now takes the pairwise contact intensity gamma = C[i, j] / N[j], which
@@ -61,6 +61,9 @@ upgrade_legacy_parameters <- function(pars) {
   pars$gamma_school <- matrix(0, n_group, n_group)
   pars$school_open <- 1
   pars$omega <- matrix(pars$omega, n_group, 1)
+  ## there was a single rate of ageing, for every age group
+  pars$r_age <- rep(pars$r_age, length.out = n_group)
+  pars$ukhsa_band <- legacy_ukhsa_band(n_group)
   pars[names(no_igas_age_parameters(n_group))] <-
     no_igas_age_parameters(n_group)
   pars$U0 <- array(pars$U0, c(n_group, 1))
@@ -68,6 +71,31 @@ upgrade_legacy_parameters <- function(pars) {
     pars[[nm]] <- array(pars[[nm]], c(n_group, 1, length(pars[[nm]]) / n_group))
   }
   pars
+}
+
+## The age-structured model of gasworks 0.3.6 had 16 age groups, the first
+## being all those under 5, and six UKHSA age bands, the first of them "04".
+## The model now splits that band into "00" and "01_04", so here the old
+## band "04" (age group 1) takes the place of "01_04" and band "00" is left
+## empty; the other bands hold the age groups that they did. Without the 16
+## age groups there were no outputs by band, which is all zeros.
+legacy_ukhsa_band <- function(n_group) {
+  band <- matrix(0, length(ukhsa_age_group_names()), n_group,
+                 dimnames = list(ukhsa_age_group_names(), NULL))
+  if (n_group == 16) {
+    idx <- list("01_04" = 1, "05_14" = 2:3, "15_44" = 4:9, "45_64" = 10:13,
+                "65_74" = 14:15, "75" = 16)
+    for (nm in names(idx)) {
+      band[nm, idx[[nm]]] <- 1
+    }
+  }
+  unname(band)
+}
+
+## Names in the reference from gasworks 0.3.6 as they are now: its band
+## "04" is compared with band "01_04" (see legacy_ukhsa_band)
+upgrade_legacy_names <- function(nms) {
+  sub("_04$", "_01_04", nms)
 }
 
 ## Simulate deterministically, returning a list with one array per model
@@ -100,13 +128,15 @@ example_helium_data <- function() {
              daily_scarlet_fever_rate = 1:6,
              scarlet_fever_cases = 100:105,
              igas_inc = 90:95,
-             daily_pharyngitis_rate_04 = c(0:4, NA),
+             daily_pharyngitis_rate_00 = c(0:4, NA),
+             daily_pharyngitis_rate_01_04 = c(0:4, NA) + 0.5,
              daily_pharyngitis_rate_05_14 = c(1:5, NA),
              daily_pharyngitis_rate_15_44 = c(2:6, NA),
              daily_pharyngitis_rate_45_64 = c(3:7, NA),
              daily_pharyngitis_rate_65_74 = c(4:8, NA),
              daily_pharyngitis_rate_75 = c(5:9, NA),
-             daily_scarlet_fever_rate_04 = 6:11,
+             daily_scarlet_fever_rate_00 = 6:11,
+             daily_scarlet_fever_rate_01_04 = 6:11 + 0.5,
              daily_scarlet_fever_rate_05_14 = 7:12,
              daily_scarlet_fever_rate_15_44 = 8:13,
              daily_scarlet_fever_rate_45_64 = 9:14,

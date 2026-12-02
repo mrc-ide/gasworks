@@ -4,6 +4,13 @@
 ## That version had no exposure classes. With a single class the model is
 ## unchanged, so these tests also guard the restructuring of the model that
 ## added them.
+##
+## Its age-structured model had 16 age groups, the first being all those
+## under 5, with outputs and data for the band "04". That band has since
+## been split into "00" and "01_04" (and the first age group in two), so the
+## reference is run with its own 16 groups and its band "04" in place of
+## "01_04", leaving band "00" empty: see legacy_ukhsa_band() and
+## upgrade_legacy_names() in helper-gasworks.R.
 
 test_that("deterministic trajectories match gasworks 0.3.6", {
   reference <- readRDS("legacy-reference.rds")
@@ -16,6 +23,7 @@ test_that("deterministic trajectories match gasworks 0.3.6", {
     ref <- reference[[nm]]
     pars <- upgrade_legacy_parameters(ref$pars)
     y <- model_simulate(pars, ref$times, deterministic = TRUE)
+    rownames(ref$y) <- upgrade_legacy_names(rownames(ref$y))
     expect_setequal(setdiff(rownames(ref$y), rownames(y)), character())
     expect_equal(y[rownames(ref$y), 1, ], ref$y, tolerance = tolerance[[nm]])
   }
@@ -28,6 +36,12 @@ test_that("compiled comparison matches gasworks 0.3.6", {
                   helium_aggregated = helium_prepare_data)
   for (nm in names(reference)) {
     ref <- reference[[nm]]
+    names(ref$observed) <- upgrade_legacy_names(names(ref$observed))
+    if (nm != "hydrogen") {
+      ## there are no data for the band that is empty
+      ref$observed$daily_pharyngitis_rate_00 <- NA
+      ref$observed$daily_scarlet_fever_rate_00 <- NA
+    }
     sys <- system_at_week(upgrade_legacy_parameters(ref$pars), 4,
                           n_particles = 1, deterministic = TRUE)
     ll <- compare_compiled(sys, ref$observed, prepare[[nm]])

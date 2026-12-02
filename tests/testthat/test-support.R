@@ -207,11 +207,19 @@ test_that("mean_age_spline", {
     breaks <- c(groups$age_start[1], groups$age_end)
     age <- seq(min(breaks), max(breaks))
     idx <- cut(age, breaks, right = FALSE)
-    probs <- tapply(age, idx, spline, pars)
+    ## (the spline is evaluated at the middle of each year of age)
+    probs <- tapply(age + 0.5, idx, spline, pars)
     vapply(probs, mean, numeric(1))
   }
 
   pars <- c(5, 2, 0.5)
+  ## those under one are taken to be six months old, so that a spline that
+  ## is zero at birth is not zero for them
+  expect_equal(mean_age_spline(0, 0, pars, age_spline_gamma_dist),
+               age_spline_gamma_dist(0.5, pars))
+  expect_gt(mean_age_spline(0, 0, pars, age_spline_gamma_dist), 0)
+  expect_equal(mean_age_spline(1, 4, pars, age_spline_gamma_dist),
+               mean(age_spline_gamma_dist(c(1.5, 2.5, 3.5, 4.5), pars)))
   expect_equivalent(mean_age_spline(groups$age_start, groups$age_end - 1, pars,
                        age_spline_polynomial),
                     f(age_spline_polynomial, pars, groups))

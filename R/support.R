@@ -93,7 +93,7 @@ reporting_probability <- function(q_F_2014, q_F_2020) {
 }
 
 ukhsa_age_group_names <- function() {
-  c("04", "05_14", "15_44", "45_64", "65_74", "75")
+  c("00", "01_04", "05_14", "15_44", "45_64", "65_74", "75")
 }
 
 ## Names of all the data streams that the model can be compared with; in the
@@ -341,23 +341,28 @@ age_spline_gamma_dist <- function(age, pars) {
 }
 
 ##' @title mean_age_spline
-##' @param age_start a vector denoting the start of each age bracket
-##' @param age_end a vector denoting the end of each age bracket
+##' @param age_start a vector denoting the start of each age bracket, in
+##'   whole years
+##' @param age_end a vector denoting the end of each age bracket: the last
+##'   age it includes, in whole years
 ##' @param pars a vector of length three giving the coefficients for `spline`
 ##' @param spline a spline function, options include `age_spline_polynomial`,
 ##' `age_spline_gamma_dist` or `age_spline_lognormal`
-##' @return vector giving mean of spline output for ages within each bracket
+##' @return vector giving mean of spline output for ages within each
+##'   bracket. The spline is evaluated at the middle of each year of age (so
+##'   at 0.5 for those under one), since that is the mean age of people of
+##'   that age in whole years.
 ##' @export
 mean_age_spline <- function(age_start, age_end, pars, spline) {
 
   stopifnot(length(age_start) == length(age_end))
-  stopifnot(all(age_start < age_end))
+  stopifnot(all(age_start <= age_end))
   if (any(age_start[-1] == age_end[-length(age_end)])) {
     stop("age brackets must not overlap")
   }
 
   f <- function(age_start, age_end) {
-    age <- seq(age_start, age_end)
+    age <- seq(age_start, age_end) + 0.5
     mean(spline(age, pars))
   }
   mapply(f, age_start, age_end)

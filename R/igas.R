@@ -105,8 +105,8 @@ helium_igas_by_age <- function(data, observations) {
 ##' @examples
 ##' helium_igas_age_bands()
 helium_igas_age_bands <- function() {
-  list("04" = 1, "05_09" = 2, "10_14" = 3, "15_44" = 4:9, "45_64" = 10:13,
-       "65_74" = 14:15, "75" = 16)
+  list("00" = 1, "01_04" = 2, "05_09" = 3, "10_14" = 4, "15_44" = 5:10,
+       "45_64" = 11:14, "65_74" = 15:16, "75" = 17)
 }
 
 ## The relative risk of invasive disease by age group of the model, from
@@ -114,6 +114,12 @@ helium_igas_age_bands <- function() {
 helium_rel_igas <- function(pars) {
   bands <- helium_igas_age_bands()
   nms <- paste0("rel_igas_", names(bands))
+  unknown <- setdiff(grep("^rel_igas_", names(pars), value = TRUE), nms)
+  if (length(unknown) > 0) {
+    stop(sprintf("unknown parameter %s: the bands of age are %s",
+                 paste(sprintf("'%s'", unknown), collapse = ", "),
+                 paste(names(bands), collapse = ", ")))
+  }
   if (!any(nms %in% names(pars))) {
     return(NULL)
   }

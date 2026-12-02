@@ -15,6 +15,7 @@ check_gas_parameters <- function(pars, n_group = 1) {
   pars$gamma_school <- pars$gamma_school %||% matrix(0, n_group, n_group)
   pars$school_open <- pars$school_open %||% 1
   pars$kappa_school <- pars$kappa_school %||% 0
+  pars$ukhsa_band <- pars$ukhsa_band %||% helium_ukhsa_band(n_group)
   no_igas <- no_igas_age_parameters(n_group)
   for (nm in names(no_igas)) {
     pars[[nm]] <- pars[[nm]] %||% no_igas[[nm]]
@@ -22,17 +23,15 @@ check_gas_parameters <- function(pars, n_group = 1) {
   with(pars, {
     assert_positive_integer(n_class, 1)
     assert_nonnegative(rel_susceptibility, n_class)
-    assert_nonnegative(rel_symptoms, n_class)
-    assert_unit_interval(p_S * rel_symptoms, n_class)
-    assert_nonnegative(rel_scarlet_fever, n_class)
-    assert_unit_interval(p_F * rel_scarlet_fever, n_class)
+    assert_dim(p_symptoms, c(n_group, n_class))
+    assert_unit_interval(p_symptoms)
+    assert_dim(p_scarlet_fever, c(n_group, n_class))
+    assert_unit_interval(p_scarlet_fever)
     assert_nonnegative(beta, 1)
     assert_nonnegative(sigma, 1)
     assert_positive(t_s, 1)
-    assert_unit_interval(p_S, 1)
     assert_unit_interval(p_R, 1)
     assert_unit_interval(p_I, 1)
-    assert_unit_interval(p_F, 1)
     assert_positive(delta_A, 1)
     assert_positive(delta_E, 1)
     assert_positive(delta_S, 1)
@@ -66,7 +65,8 @@ check_gas_parameters <- function(pars, n_group = 1) {
     if (!isTRUE(all.equal(unname(gamma), t(unname(gamma))))) {
       stop("'gamma' must be symmetric")
     }
-    assert_nonnegative(r_age, 1)
+    assert_nonnegative(r_age, n_group)
+    assert_dim(ukhsa_band, c(7, n_group))
     if (!is.matrix(omega) || nrow(omega) != n_group) {
       stop("'omega' must be a matrix with a row for each age group")
     }
@@ -172,6 +172,19 @@ no_gas_parameters <- function(n_group = 1) {
 ##'     can instead be given directly, as vectors `rel_susceptibility`,
 ##'     `rel_symptoms` and `rel_scarlet_fever`.
 ##'     The default, one class, has no partial immunity.
+##'
+##'     The probability of scarlet fever can also differ by age group: it is
+##'     multiplied by `rel_scarlet_fever_age` (a value for each age group),
+##'     if that is given.
+##'
+##'     The model itself takes the probability that an infection is
+##'     symptomatic and the probability that a symptomatic infection
+##'     becomes scarlet fever as matrices with a row for each age group and
+##'     a column for each exposure class, `p_symptoms` and
+##'     `p_scarlet_fever`. These are made here from `p_S` and `p_F`, which
+##'     are the probabilities for people who have never been infected, and
+##'     the effects above (which are not returned). Either matrix can
+##'     instead be given, and is then used as it is.
 ##'   * A period of complete immunity (lasting `delta_R` days on average)
 ##'     that follows every symptomatic infection, and a proportion `p_R` of
 ##'     asymptomatic infections. The default, a duration of zero, has none.
@@ -196,6 +209,10 @@ model_parameters <- function(gas_pars, initial_pars = NULL,
   if (!is.matrix(pars$omega)) {
     pars$omega <- matrix(pars$omega, ncol = 1)
   }
+  ## the rate of ageing out of each age group; a single rate applies to all
+  if (length(pars$r_age) == 1) {
+    pars$r_age <- rep(pars$r_age, n_group)
+  }
 
   pars$exp_noise <- 1e6 # exponential noise parameter for observation dist
 
@@ -217,13 +234,13 @@ model_parameters <- function(gas_pars, initial_pars = NULL,
   pars$n_class <- pars$n_class %||% 1
   pars$rel_susceptibility <- pars$rel_susceptibility %||%
     exposure_effect(pars$eta_U %||% 1, pars$n_class)
-  pars$rel_symptoms <- pars$rel_symptoms %||%
-    exposure_effect(pars$eta_S %||% 1, pars$n_class)
-  pars$rel_scarlet_fever <- pars$rel_scarlet_fever %||%
-    exposure_effect(pars$eta_F %||% 1, pars$n_class)
   pars$delta_R <- pars$delta_R %||% 0
   pars$p_R <- pars$p_R %||% 0
   pars$prev_R <- pars$prev_R %||% rep(0, n_group)
+
+  ## the probability that an infection is symptomatic, and that a
+  ## symptomatic infection becomes scarlet fever, by age group and class
+  pars <- class_probabilities(pars, n_group)
 
   ## observation parameters; defaults are used only where not supplied
   pars$k_gp <- pars$k_gp %||% 1
@@ -234,6 +251,9 @@ model_parameters <- function(gas_pars, initial_pars = NULL,
   ## the etiologic fraction is only needed for fitting to the rates of
   ## consultation for pharyngitis
   pars$phi_S <- pars$phi_S %||% rep(1, n_group)
+
+  ## the UKHSA age bands that each age group belongs to
+  pars$ukhsa_band <- pars$ukhsa_band %||% helium_ukhsa_band(n_group)
 
   ## school holidays; by default they have no effect on contact
   pars$gamma_school <- pars$gamma_school %||% matrix(0, n_group, n_group)
@@ -256,6 +276,40 @@ model_parameters <- function(gas_pars, initial_pars = NULL,
   initial_pars <- initial_pars %||% initial_parameters(pars)
   pars <- c(pars, initial_pars)
   check_gas_parameters(pars, n_group)
+  pars
+}
+
+## The probabilities that an infection is symptomatic (p_symptoms) and that
+## a symptomatic infection becomes scarlet fever (p_scarlet_fever) as the
+## model takes them: matrices with a row for each age group and a column for
+## each exposure class. The parameters that they are made from, other than
+## p_S and p_F, are removed.
+##
+## Each is the probability for people who have never been infected (p_S or
+## p_F) multiplied by an effect of each exposure class: rel_symptoms or
+## rel_scarlet_fever if given, or else that of eta_S or eta_F (see
+## exposure_effect()). The probability of scarlet fever is also multiplied
+## by an effect of each age group, rel_scarlet_fever_age, if that is given.
+## A matrix that is given is used as it is.
+class_probabilities <- function(pars, n_group) {
+  n_class <- pars$n_class
+  effect <- function(rel, eta) {
+    value <- pars[[rel]] %||% exposure_effect(pars[[eta]] %||% 1, n_class)
+    assert_nonnegative(value, n_class, rel)
+  }
+  age <- pars[["rel_scarlet_fever_age"]] %||% rep(1, n_group)
+  assert_nonnegative(age, n_group, "rel_scarlet_fever_age")
+  if (is.null(pars[["p_symptoms"]])) {
+    assert_unit_interval(pars[["p_S"]], 1, "p_S")
+    pars$p_symptoms <- outer(
+      rep(1, n_group), pars[["p_S"]] * effect("rel_symptoms", "eta_S"))
+  }
+  if (is.null(pars[["p_scarlet_fever"]])) {
+    assert_unit_interval(pars[["p_F"]], 1, "p_F")
+    pars$p_scarlet_fever <- outer(
+      age, pars[["p_F"]] * effect("rel_scarlet_fever", "eta_F"))
+  }
+  pars[c("rel_symptoms", "rel_scarlet_fever", "rel_scarlet_fever_age")] <- NULL
   pars
 }
 

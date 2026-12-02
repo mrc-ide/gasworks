@@ -3,30 +3,31 @@
 ## Parameters for the age-structured model in which most contact between
 ## those aged 5-14 (and some of their contact with adults) is at school
 school_gas_pars <- function(...) {
-  gas <- example_gas_parameters(16)
+  gas <- example_gas_parameters(17)
   gas$beta <- 0.4
-  gamma <- demographic_parameters(16)$gamma
+  gamma <- demographic_parameters(17)$gamma
   gamma_school <- gamma * 0
-  gamma_school[2:3, 2:3] <- 0.8 * gamma[2:3, 2:3]
-  gamma_school[2:3, 8:9] <- gamma_school[8:9, 2:3] <- 0.2 * gamma[2:3, 8:9]
+  ## (age groups 3:4 are those aged 5-14, and 9:10 those aged 35-44)
+  gamma_school[3:4, 3:4] <- 0.8 * gamma[3:4, 3:4]
+  gamma_school[3:4, 9:10] <- gamma_school[9:10, 3:4] <- 0.2 * gamma[3:4, 9:10]
   gas$gamma_school <- gamma_school
   gas[names(list(...))] <- list(...)
   gas
 }
 
 school_pars <- function(...) {
-  model_parameters(school_gas_pars(...), n_group = 16)
+  model_parameters(school_gas_pars(...), n_group = 17)
 }
 
 ## The same model with a different contact matrix and no school holidays
 reduced_pars <- function(scale, ...) {
   gas <- school_gas_pars(...)
-  dem <- demographic_parameters(16)
+  dem <- demographic_parameters(17)
   dem$gamma <- dem$gamma - scale * gas$gamma_school
   gas$gamma_school <- NULL
   gas$school_open <- NULL
   gas$kappa_school <- NULL
-  model_parameters(gas, demographic_pars = dem, n_group = 16)
+  model_parameters(gas, demographic_pars = dem, n_group = 17)
 }
 
 epidemic <- function(y) {
@@ -35,7 +36,7 @@ epidemic <- function(y) {
 }
 
 test_that("school holidays have no effect by default", {
-  for (n_group in c(1, 16)) {
+  for (n_group in c(1, 17)) {
     pars <- model_parameters(example_gas_parameters(n_group),
                              n_group = n_group)
     expect_equal(pars$gamma_school, matrix(0, n_group, n_group))
@@ -62,13 +63,13 @@ test_that("school holidays have no effect by default", {
   expect_identical(
     simulate_deterministic(
       school_pars(school_open = closed, kappa_school = 1,
-                  gamma_school = matrix(0, 16, 16)), times),
+                  gamma_school = matrix(0, 17, 17)), times),
     base)
 })
 
 test_that("the parameters for school holidays are checked", {
-  gamma <- demographic_parameters(16)$gamma
-  expect_error(school_pars(gamma_school = matrix(0, 15, 16)))
+  gamma <- demographic_parameters(17)$gamma
+  expect_error(school_pars(gamma_school = matrix(0, 16, 17)))
   expect_error(school_pars(gamma_school = -gamma))
   expect_error(school_pars(gamma_school = gamma * 1.01),
                "'gamma_school' must not be greater than 'gamma'")
@@ -105,7 +106,7 @@ test_that("closed schools remove a proportion of school contacts", {
   total <- function(y) rowSums(y$gas_pharyngitis_inc_by_group)
   ratio <- total(shut) / total(open)
   expect_true(all(ratio < 1))
-  expect_true(all(ratio[2:3] < min(ratio[-(2:3)])))
+  expect_true(all(ratio[3:4] < min(ratio[-(3:4)])))
   expect_lt(sum(shut$infections_inc), sum(open$infections_inc))
   ## and more are lost the larger the proportion of contacts
   part <- simulate_deterministic(
@@ -131,7 +132,7 @@ test_that("the school calendar is followed day by day", {
   expect_equal(at(y, 1:15), at(shut, 1:15), tolerance = 1e-12)
   expect_false(isTRUE(all.equal(at(y, 16), at(shut, 16))))
   ## then the epidemic among children recovers towards that with no closure
-  children <- function(y, i) sum(y$E[2:3, , , i])
+  children <- function(y, i) sum(y$E[3:4, , , i])
   expect_lt(children(y, 15), children(open, 15))
   expect_gt(children(y, 43) / children(open, 43),
             children(y, 15) / children(open, 15))
@@ -174,13 +175,13 @@ test_that("the stochastic model follows the school calendar", {
   open <- simulate_unpacked(reduced_pars(0), times, n_particles = 20)
   ## the same until schools close (with the same seed), fewer cases after
   expect_identical(y$E[, , , , 1:3], open$E[, , , , 1:3])
-  cases <- function(y) sum(y$gas_pharyngitis_inc_by_group[2:3, , 6:11])
+  cases <- function(y) sum(y$gas_pharyngitis_inc_by_group[3:4, , 6:11])
   expect_lt(cases(y), cases(open))
   expect_true(all(y$U >= 0))
 })
 
 test_that("the starting position uses the mean contact over the calendar", {
-  gamma <- demographic_parameters(16)$gamma
+  gamma <- demographic_parameters(17)$gamma
   pars <- school_gas_pars()
   pars$gamma <- gamma
   expect_equal(mean_contact(pars[names(pars) != "gamma_school"]), gamma)
