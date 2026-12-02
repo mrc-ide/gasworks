@@ -18,7 +18,12 @@ list of parameters required by the \link{model}
 The fitted parameters can include \verb{rel_igas_<band>} for the
 bands of age of \code{\link[=helium_igas_age_bands]{helium_igas_age_bands()}}: the risk of invasive disease
 on exposure in that band, relative to \code{p_I}. A band with no such
-parameter has a relative risk of one.
+parameter has a relative risk of one. Alternatively they can include
+\code{igas_age_infant}, \code{igas_age_decline} and \code{igas_age_rise}, the
+parameters of \code{\link[=igas_age_curve]{igas_age_curve()}}, which then gives the risk in every
+age group relative to \code{p_I} (the risk at the age of 30). With these,
+\code{igas_age_adult} can be given too, for a risk of adult life that does
+not change with age.
 
 They can also include \verb{rel_scarlet_fever_<band>} for the UKHSA bands of
 age (\code{00}, \verb{01_04}, \verb{05_14}, \verb{15_44}, \verb{45_64}, \verb{65_74} and \code{75}): the
