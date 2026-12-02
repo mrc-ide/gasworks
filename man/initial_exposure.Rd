@@ -8,10 +8,11 @@ initial_exposure(pars)
 }
 \arguments{
 \item{pars}{A list of model parameters containing \code{n_class}, \code{N0},
-\code{prev_A}, \code{beta}, \code{gamma}, \code{theta_A}, \code{p_S}, \code{p_F}, the durations
-\code{delta_A}, \code{delta_E}, \code{delta_S}, \code{delta_P} and \code{delta_F},
-\code{rel_susceptibility}, \code{rel_symptoms}, \code{rel_scarlet_fever}, \code{alpha} and
-\code{r_age}}
+\code{prev_A}, \code{beta}, \code{gamma}, \code{theta_A}, \code{p_symptoms} and
+\code{p_scarlet_fever} (each a matrix with a row for each age group and a
+column for each exposure class, as made by \code{\link[=model_parameters]{model_parameters()}}), the
+durations \code{delta_A}, \code{delta_E}, \code{delta_S}, \code{delta_P} and \code{delta_F},
+\code{rel_susceptibility}, \code{alpha} and \code{r_age}}
 }
 \value{
 A matrix with a row for each age group and a column for each
@@ -56,6 +57,7 @@ through the model's own (exponential) ageing.
 pars <- example_parameters()
 pars$n_class <- 3
 pars$rel_susceptibility <- c(1, 0.5, 0.25)
-pars$rel_symptoms <- c(1, 1, 1)
+pars$p_symptoms <- matrix(pars$p_S, 1, 3)
+pars$p_scarlet_fever <- matrix(pars$p_F, 1, 3)
 initial_exposure(pars)
 }

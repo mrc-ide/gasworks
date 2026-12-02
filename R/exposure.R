@@ -48,10 +48,11 @@ exposure_effect <- function(eta, n_class) {
 ##'   since their members were in younger groups are represented only
 ##'   through the model's own (exponential) ageing.
 ##' @param pars A list of model parameters containing `n_class`, `N0`,
-##'   `prev_A`, `beta`, `gamma`, `theta_A`, `p_S`, `p_F`, the durations
-##'   `delta_A`, `delta_E`, `delta_S`, `delta_P` and `delta_F`,
-##'   `rel_susceptibility`, `rel_symptoms`, `rel_scarlet_fever`, `alpha` and
-##'   `r_age`
+##'   `prev_A`, `beta`, `gamma`, `theta_A`, `p_symptoms` and
+##'   `p_scarlet_fever` (each a matrix with a row for each age group and a
+##'   column for each exposure class, as made by [model_parameters()]), the
+##'   durations `delta_A`, `delta_E`, `delta_S`, `delta_P` and `delta_F`,
+##'   `rel_susceptibility`, `alpha` and `r_age`
 ##' @return A matrix with a row for each age group and a column for each
 ##'   exposure class, whose rows sum to 1
 ##' @export
@@ -60,7 +61,8 @@ exposure_effect <- function(eta, n_class) {
 ##' pars <- example_parameters()
 ##' pars$n_class <- 3
 ##' pars$rel_susceptibility <- c(1, 0.5, 0.25)
-##' pars$rel_symptoms <- c(1, 1, 1)
+##' pars$p_symptoms <- matrix(pars$p_S, 1, 3)
+##' pars$p_scarlet_fever <- matrix(pars$p_F, 1, 3)
 ##' initial_exposure(pars)
 initial_exposure <- function(pars) {
   n_class <- pars$n_class
@@ -70,12 +72,12 @@ initial_exposure <- function(pars) {
   }
   s <- pars$rel_susceptibility
   ## probability that an infection is symptomatic, and that a symptomatic
-  ## infection becomes scarlet fever, by class
-  q <- pars$p_S * pars$rel_symptoms
-  p_F <- pars$p_F * pars$rel_scarlet_fever
+  ## infection becomes scarlet fever, by age group and class
+  q <- pars$p_symptoms
+  p_F <- pars$p_scarlet_fever
 
   ## Mean time (in weeks) from infection to returning to the uninfected
-  ## compartment, by class
+  ## compartment, by age group and class
   symptomatic <- pars$delta_E + (1 - p_F) * pars$delta_S +
     p_F * (pars$delta_P + pars$delta_F)
   asymptomatic <- pars$delta_A
@@ -108,7 +110,7 @@ initial_exposure <- function(pars) {
     from_below <- c(1, rep(0, n_class - 1))
     for (i in seq_len(n_group)) {
       ret[i, ] <- exposure_stationary(from_below, turnover[[i]],
-                                      foi[[i]] * s, episode)
+                                      foi[[i]] * s, episode[i, ])
       from_below <- ret[i, ]
     }
     ret
@@ -118,8 +120,9 @@ initial_exposure <- function(pars) {
   ## infection is symptomatic, carriage does not arise from infection, and
   ## the ratio is as large as can be represented)
   symptomatic_days <- function(p) {
-    days <- drop(p %*% (s * q * infectious))
-    carriers <- drop(p %*% (s * (1 - q)))
+    infections <- p * rep(s, each = n_group)
+    days <- rowSums(infections * q * infectious)
+    carriers <- rowSums(infections * (1 - q))
     ifelse(days > 0, days / pmax(carriers, days * 1e-12), 0)
   }
 

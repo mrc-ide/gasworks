@@ -92,7 +92,7 @@ test_that("there are no infections when A0 = 0", {
 
 test_that("there are no symptomatic infections when p_S = 0", {
   pars <- example_parameters()
-  pars$p_S <- 0
+  pars$p_symptoms[] <- 0
   y <- model_simulate(pars, 7, n_particles = 5, seed = 1L)
 
   expect_true(all(y["E", , ] == 0))
@@ -109,7 +109,7 @@ test_that("there are no symptomatic infections when p_S = 0", {
 
 test_that("there are no asymptomatic infections when p_S = 1", {
   pars <- example_parameters()
-  pars$p_S <- 1
+  pars$p_symptoms[] <- 1
   pars$E0[] <- pars$A0
   pars$A0[] <- 0
   y <- model_simulate(pars, 7, n_particles = 5, seed = 1L)
@@ -145,7 +145,7 @@ test_that("there is no iGAS when p_I = 0", {
 
 test_that("there is no scarlet fever when p_F = 0", {
   pars <- example_parameters()
-  pars$p_F <- 0
+  pars$p_scarlet_fever[] <- 0
   y <- model_simulate(pars, 7, n_particles = 5, seed = 1L)
 
   expect_true(all(y["A", , ] > 0))
@@ -164,7 +164,7 @@ test_that("there is no scarlet fever when p_F = 0", {
 
 test_that("there is no pharyngitis when p_F = 1", {
   pars <- example_parameters()
-  pars$p_F <- 1
+  pars$p_scarlet_fever[] <- 1
   y <- model_simulate(pars, 7, n_particles = 5, seed = 1L)
 
   expect_true(all(y["A", , ] > 0))

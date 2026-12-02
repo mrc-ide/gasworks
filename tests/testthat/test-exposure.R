@@ -71,7 +71,8 @@ test_that("a single class is the default, and has no effect", {
   pars <- example_parameters()
   expect_equal(pars$n_class, 1)
   expect_equal(pars$rel_susceptibility, 1)
-  expect_equal(pars$rel_symptoms, 1)
+  expect_equal(pars$p_symptoms, matrix(0.6, 1, 1))
+  expect_equal(pars$p_scarlet_fever, matrix(0.001, 1, 1))
   expect_equal(dim(pars$U0), c(1, 1))
   expect_equal(dim(pars$S0), c(1, 1, pars$k_S))
 
@@ -95,7 +96,8 @@ test_that("classes that have no effect do not change the dynamics", {
     gas_pars$n_class <- 4
     pars4 <- model_parameters(gas_pars, demographic_pars = demographic_pars)
     expect_equal(pars4$rel_susceptibility, rep(1, 4))
-    expect_equal(pars4$rel_symptoms, rep(1, 4))
+    expect_equal(pars4$p_symptoms, matrix(gas_pars$p_S, n_group, 4))
+    expect_equal(pars4$p_scarlet_fever, matrix(gas_pars$p_F, n_group, 4))
     share <- matrix(c(4, 3, 2, 1), n_group, 4, byrow = TRUE) +
       seq_len(n_group) - 1
     share <- share / rowSums(share)
@@ -357,7 +359,7 @@ test_that("infection and symptoms follow the class exactly", {
   s <- c(1, 0.6, 0.2)
   symptoms <- c(1, 0.5, 0.25)
   pars$rel_susceptibility <- s
-  pars$rel_symptoms <- symptoms
+  pars$p_symptoms <- 0.6 * matrix(symptoms, 2, 3, byrow = TRUE)
   pars <- clear_initial(pars)
   u0 <- matrix(c(3e5, 4e5, 2e5, 1e5, 1e5, 2e5), 2, 3)
   a0 <- matrix(c(1e4, 5e3, 2e4, 0, 3e4, 1e4), 2, 3)
@@ -386,7 +388,7 @@ test_that("infection and symptoms follow the class exactly", {
   foi <- pars$beta *
     drop(dem_pars$gamma %*% (pars$theta_A * rowSums(a1)))
   infected <- u1 * (1 - exp(-outer(foi, s) / 7))
-  symptomatic <- infected * rep(pars$p_S * symptoms, each = 2)
+  symptomatic <- infected * rep(0.6 * symptoms, each = 2)
   expect_equal(y$E[, , 1, 3], symptomatic, tolerance = 1e-12)
   expect_equal(y$A[, , 1, 3], a1 * (1 - clear) + infected - symptomatic,
                tolerance = 1e-12)
@@ -422,7 +424,7 @@ test_that("a class that is not susceptible is never infected", {
 
 test_that("a class that has no symptoms only carries", {
   pars <- exposure_parameters(n_class = 2, p_S = 1)
-  pars$rel_symptoms <- c(1, 0)
+  pars$p_symptoms[1, ] <- c(1, 0)
   pars <- clear_initial(pars)
   pars$U0[1, 2] <- 9e5
   pars$A0[1, 2, 1] <- 1e5
@@ -450,7 +452,7 @@ test_that("immunity reduces infection and symptoms", {
     pars <- exposure_parameters(n_class = 3, beta = 1,
                                 demographic_pars = demographic_parameters(1))
     pars$rel_susceptibility <- eta_U^(0:2)
-    pars$rel_symptoms <- eta_S^(0:2)
+    pars$p_symptoms[1, ] <- pars$p_S * eta_S^(0:2)
     pars <- clear_initial(pars)
     pars$U0[1, ] <- c(2e7, 2e7, 1.5e7)
     pars$A0[1, 1, 1] <- 1e6
@@ -527,22 +529,29 @@ test_that("exposure_effect", {
 test_that("model_parameters describes immunity", {
   gas_pars <- exposure_gas_parameters(n_class = 3)
 
-  ## no effect unless given
+  ## no effect unless given: the probabilities of symptoms and of scarlet
+  ## fever are those given, in every class
+  p_s <- gas_pars$p_S
+  p_f <- gas_pars$p_F
+  by_class <- function(x) matrix(x, 1, 3)
   pars <- model_parameters(gas_pars)
   expect_equal(pars$rel_susceptibility, c(1, 1, 1))
-  expect_equal(pars$rel_symptoms, c(1, 1, 1))
+  expect_equal(pars$p_symptoms, by_class(p_s))
+  expect_equal(pars$p_scarlet_fever, by_class(p_f))
 
   ## each infection multiplies susceptibility and symptoms
   gas_pars$eta_U <- 0.5
   gas_pars$eta_S <- 0.1
   pars <- model_parameters(gas_pars)
   expect_equal(pars$rel_susceptibility, c(1, 0.5, 0.25))
-  expect_equal(pars$rel_symptoms, c(1, 0.1, 0.01))
-  expect_equal(pars$rel_scarlet_fever, c(1, 1, 1))
+  expect_equal(pars$p_symptoms, by_class(p_s * c(1, 0.1, 0.01)))
+  expect_equal(pars$p_scarlet_fever, by_class(p_f))
   gas_pars$eta_F <- 0.2
-  expect_equal(model_parameters(gas_pars)$rel_scarlet_fever, c(1, 0.2, 0.04))
+  expect_equal(model_parameters(gas_pars)$p_scarlet_fever,
+               by_class(p_f * c(1, 0.2, 0.04)))
   gas_pars$rel_scarlet_fever <- c(1, 0.7, 0)
-  expect_equal(model_parameters(gas_pars)$rel_scarlet_fever, c(1, 0.7, 0))
+  expect_equal(model_parameters(gas_pars)$p_scarlet_fever,
+               by_class(p_f * c(1, 0.7, 0)))
   expect_equal(pars$eta_U, 0.5)
   expect_equal(pars$eta_S, 0.1)
 
@@ -551,7 +560,18 @@ test_that("model_parameters describes immunity", {
   gas_pars$rel_symptoms <- c(1, 0.2, 0.2)
   pars <- model_parameters(gas_pars)
   expect_equal(pars$rel_susceptibility, c(1, 0.9, 0.3))
-  expect_equal(pars$rel_symptoms, c(1, 0.2, 0.2))
+  expect_equal(pars$p_symptoms, by_class(p_s * c(1, 0.2, 0.2)))
+
+  ## the effects that the probabilities were made from are not passed on
+  expect_false(any(c("rel_symptoms", "rel_scarlet_fever",
+                     "rel_scarlet_fever_age") %in% names(pars)))
+
+  ## or the probabilities themselves, which are then used as they are
+  gas_pars$p_symptoms <- by_class(c(0.9, 0.5, 0.1))
+  gas_pars$p_scarlet_fever <- by_class(c(0.3, 0.2, 0.1))
+  pars <- model_parameters(gas_pars)
+  expect_equal(pars$p_symptoms, by_class(c(0.9, 0.5, 0.1)))
+  expect_equal(pars$p_scarlet_fever, by_class(c(0.3, 0.2, 0.1)))
 
   ## the number of classes is passed on as it was given
   gas_pars <- exposure_gas_parameters(n_class = 3L)
@@ -605,18 +625,15 @@ test_that("check_gas_parameters checks immunity", {
         error = "'rel_susceptibility' must be of length 3")
   check(rel_susceptibility = c(1, -0.5, 0.2),
         error = "'rel_susceptibility' must be greater than or equal to 0")
-  check(rel_symptoms = c(1, 0.5), error = "'rel_symptoms' must be of length 3")
-  check(rel_symptoms = c(1, -1, 0.5),
-        error = "'rel_symptoms' must be greater than or equal to 0")
-  ## the probability of symptoms cannot exceed 1 in any class
-  check(rel_symptoms = c(1, 2, 0.5),
-        error = "'p_S \\* rel_symptoms' must be between 0 and 1")
-  check(rel_scarlet_fever = c(1, 0.5),
-        error = "'rel_scarlet_fever' must be of length 3")
-  check(rel_scarlet_fever = c(1, -1, 0.5),
-        error = "'rel_scarlet_fever' must be greater than or equal to 0")
-  check(rel_scarlet_fever = c(1, 2000, 0.5),
-        error = "'p_F \\* rel_scarlet_fever' must be between 0 and 1")
+  check(p_symptoms = pars$p_symptoms[, 1:2],
+        error = "'p_symptoms' must be of dimension 2, 3")
+  ## the probability of symptoms cannot exceed 1 in any age group or class
+  check(p_symptoms = replace(pars$p_symptoms, 4, 1.5),
+        error = "'p_symptoms' must be between 0 and 1")
+  check(p_scarlet_fever = t(pars$p_scarlet_fever),
+        error = "'p_scarlet_fever' must be of dimension 2, 3")
+  check(p_scarlet_fever = replace(pars$p_scarlet_fever, 4, -0.5),
+        error = "'p_scarlet_fever' must be between 0 and 1")
   check(U0 = pars$U0[, 1:2], error = "'U0' must be of length 6")
   check(U0 = t(pars$U0), error = "'U0' must be of dimension 2, 3")
   check(A0 = pars$A0[, 1, , drop = FALSE], error = "'A0' must be of length 6")
@@ -849,9 +866,9 @@ test_that("initial_exposure solves its equations", {
                                 demographic_pars = dem_pars)
     p <- initial_exposure(pars)
     s <- pars$rel_susceptibility
-    q <- pars$p_S * pars$rel_symptoms
-
-    p_f <- pars$p_F * pars$rel_scarlet_fever
+    ## (the same in every age group)
+    q <- pars$p_symptoms[1, ]
+    p_f <- pars$p_scarlet_fever[1, ]
     ## for each infection in a class: days of infectious symptoms (as
     ## pharyngitis, or before the rash of scarlet fever), and the chance
     ## of carriage
@@ -1043,8 +1060,8 @@ test_that("the single-group model can be fitted with exposure classes", {
   pars <- packer$unpack(x)
   expect_equal(pars$n_class, 3)
   expect_equal(pars$rel_susceptibility, 0.7^(0:2))
-  expect_equal(pars$rel_symptoms, 0.4^(0:2))
-  expect_equal(pars$rel_scarlet_fever, c(1, 1, 1))
+  expect_equal(pars$p_symptoms, matrix(gas_pars$p_S * 0.4^(0:2), 1, 3))
+  expect_equal(pars$p_scarlet_fever, matrix(gas_pars$p_F, 1, 3))
   expect_equal(dim(pars$U0), c(1, 3))
   ## fitted values reach the model unchanged
   expect_equal(unlist(pars[nms]), setNames(x, nms))
@@ -1102,8 +1119,10 @@ test_that("the age-structured model can be fitted with exposure classes", {
   n_group <- helium_age_groups()$n_group
   expect_identical(pars$n_class, 4L)
   expect_equal(pars$rel_susceptibility, 0.8^(0:3))
-  expect_equal(pars$rel_symptoms, 0.5^(0:3))
-  expect_equal(pars$rel_scarlet_fever, 0.3^(0:3))
+  expect_equal(pars$p_symptoms,
+               matrix(gas_pars$p_S * 0.5^(0:3), n_group, 4, byrow = TRUE))
+  expect_equal(pars$p_scarlet_fever,
+               matrix(gas_pars$p_F * 0.3^(0:3), n_group, 4, byrow = TRUE))
   expect_equal(dim(pars$U0), c(n_group, 4))
   expect_equal(dim(pars$S0), c(n_group, 4, pars$k_S))
   expect_equal(rowSums(pars$U0) + apply(pars$A0, 1, sum), pars$N0)
@@ -1323,7 +1342,7 @@ test_that("scarlet fever follows the class exactly", {
   ## the start, in every age group and class
   pars <- exposure_parameters(n_group = 2, n_class = 3, beta = 0, p_F = 0.4)
   rel <- c(1, 0.5, 0.1)
-  pars$rel_scarlet_fever <- rel
+  pars$p_scarlet_fever <- 0.4 * matrix(rel, 2, 3, byrow = TRUE)
   pars <- clear_initial(pars)
   e0 <- matrix(c(1e4, 5e3, 2.2e4, 3e3, 3e4, 1.7e4), 2, 3)
   pars$E0[, , 1] <- e0
@@ -1344,7 +1363,7 @@ test_that("scarlet fever follows the class exactly", {
 
 test_that("a class that does not get scarlet fever gets pharyngitis", {
   pars <- exposure_parameters(n_class = 2, p_S = 1, p_F = 0.5)
-  pars$rel_scarlet_fever <- c(1, 0)
+  pars$p_scarlet_fever[1, ] <- c(0.5, 0)
   pars <- clear_initial(pars)
   pars$U0[1, 2] <- 9e5
   pars$E0[1, 2, 1] <- 1e5
@@ -1405,20 +1424,33 @@ test_that("immunity to scarlet fever leaves pharyngitis in adults", {
 test_that("the probability of scarlet fever can differ by age", {
   pars <- example_helium_parameters()
   transform <- helium_create_transform(demographic_parameters(17))
-  expect_equal(transform(pars)$rel_scarlet_fever_age, rep(1, 17))
-  expect_equal(transform(c(pars, rel_scarlet_fever_00 = 0.2,
-                           rel_scarlet_fever_05_14 = 3))$rel_scarlet_fever_age,
-               c(0.2, 1, 3, 3, rep(1, 13)))
+  ## the same at every age unless given
+  base <- transform(pars)$p_scarlet_fever
+  expect_equal(dim(base), c(17, 1))
+  expect_equal(c(base), rep(pars$p_F, 17))
+  by_age <- transform(c(pars, rel_scarlet_fever_00 = 0.2,
+                        rel_scarlet_fever_05_14 = 3))
+  expect_equal(c(by_age$p_scarlet_fever),
+               pars$p_F * c(0.2, 1, 3, 3, rep(1, 13)))
+  expect_false("rel_scarlet_fever_age" %in% names(by_age))
   expect_error(transform(c(pars, rel_scarlet_fever_04 = 0.2)),
                "unknown parameter 'rel_scarlet_fever_04'")
+  expect_error(transform(c(pars, rel_scarlet_fever_00 = -1)),
+               "'rel_scarlet_fever_age' must be greater than or equal to 0")
+  expect_error(transform(c(pars, rel_scarlet_fever_00 = 1 / pars$p_F + 1)),
+               "'p_scarlet_fever' must be between 0 and 1")
 
-  p <- transform(pars)
-  expect_error(check_gas_parameters(
-    modifyList(p, list(rel_scarlet_fever_age = rep(1, 16))), 17))
-  expect_error(check_gas_parameters(
-    modifyList(p, list(rel_scarlet_fever_age = rep(-1, 17))), 17))
-  expect_error(check_gas_parameters(
-    modifyList(p, list(rel_scarlet_fever_age = rep(1 / p$p_F + 1, 17))), 17))
+  ## with exposure classes, the effects of age and of class multiply
+  gas_pars <- exposure_gas_parameters(n_group = 2, n_class = 3, p_F = 0.4,
+                                      eta_F = 0.5)
+  gas_pars$rel_scarlet_fever_age <- c(0.2, 1.5)
+  p <- model_parameters(gas_pars, demographic_pars = closed_demography(2))
+  expect_equal(p$p_scarlet_fever, 0.4 * outer(c(0.2, 1.5), c(1, 0.5, 0.25)))
+  expect_equal(p$p_symptoms, matrix(gas_pars$p_S, 2, 3))
+  gas_pars$rel_scarlet_fever_age <- 1
+  expect_error(
+    model_parameters(gas_pars, demographic_pars = closed_demography(2)),
+    "'rel_scarlet_fever_age' must be of length 2")
 
   ## nobody in an age group with a relative probability of zero has scarlet
   ## fever, and nothing else about their infections changes
@@ -1429,4 +1461,21 @@ test_that("the probability of scarlet fever can differ by age", {
   expect_true(all(none$scarlet_fever_inc_by_group[1, ] == 0))
   expect_true(any(base$scarlet_fever_inc_by_group[1, ] > 0))
   expect_true(all(none$scarlet_fever_inc_by_group[2, -1] > 0))
+})
+
+
+test_that("the starting classes allow for scarlet fever that differs by age", {
+  ## scarlet fever lasts longer than pharyngitis, so where it is less likely
+  ## infections are over sooner and people move up the classes faster
+  pars <- exposure_parameters(n_group = 2, n_class = 3, beta = 0.3,
+                              eta_U = 0.7, p_S = 0.8, p_F = 0.5,
+                              demographic_pars = demographic_parameters(2))
+  pars$delta_F <- 60
+  base <- initial_exposure(pars)
+  expect_equal(rowSums(base), c(1, 1))
+  pars$p_scarlet_fever[1, ] <- 0
+  by_age <- initial_exposure(pars)
+  expect_equal(rowSums(by_age), c(1, 1))
+  expect_lt(by_age[1, 1], base[1, 1])
+  expect_gt(by_age[1, 3], base[1, 3])
 })
