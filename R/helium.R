@@ -42,9 +42,8 @@ example_helium_parameters <- function() {
   groups <- helium_age_groups()
   pars <- example_gas_parameters(groups$n_group)
   spline_pars <- list(b0_phi_S = 5, b1_phi_S = 2, b2_phi_S = 0.2,
-                      b0_prev_A = 10, b1_prev_A = 3, b2_prev_A = 0.3,
-                      b0_prev_R = 75, b1_prev_R = 2, b2_prev_R = 0.9)
-  pars$prev_A <- pars$prev_R <- pars$phi_S <-  NULL
+                      b0_prev_A = 10, b1_prev_A = 3, b2_prev_A = 0.3)
+  pars$prev_A <- pars$phi_S <-  NULL
   pars$q_F_2014 <- 0.3
   pars$q_F_2020 <- 0.6
   c(pars, spline_pars)
@@ -77,7 +76,7 @@ helium_saved_states <- function() {
     paste0("etiologic_fraction_", groups),
     paste0("daily_gas_pharyngitis_rate_", groups),
     paste0("daily_scarlet_fever_rate_", groups),
-    "prev_R", "prev_A", "prev_class", "N", "births_inc", "net_leavers_inc",
+    "prev_A", "prev_class", "N", "births_inc", "net_leavers_inc",
     "infections_inc", "gas_pharyngitis_inc", "scarlet_fever_inc",
     "daily_scarlet_fever_rate", "study_share", "igas_age_share")
 }
@@ -329,9 +328,8 @@ helium_create_transform <- function(demographic_pars) {
     groups <- helium_age_groups()
     pars$n_group <- groups$n_group
 
-    # calculate age splines using gamma method; the initial prevalence of
-    # complete immunity is optional, and is zero if it has no coefficients
-    nms <- c("phi_S", "prev_A", "prev_R")
+    # calculate age splines using gamma method
+    nms <- c("phi_S", "prev_A")
     coefs <- helium_get_spline_coefficients(nms, pars)
     coefs <- coefs[lengths(coefs) > 0]
     pars[names(coefs)] <-

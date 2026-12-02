@@ -43,61 +43,6 @@ simulate_unpacked <- function(pars, times, n_particles = 5, seed = 1L) {
   dust2::dust_unpack_state(sys, dust2::dust_system_simulate(sys, times))
 }
 
-## Parameters created before exposure classes were added to the model have
-## no dimension for the exposure class in their initial states. Add one, with
-## a single class that has no effect, which is the model as it was.
-upgrade_legacy_parameters <- function(pars) {
-  n_group <- pars$n_group
-  pars$n_class <- 1
-  pars$rel_susceptibility <- 1
-  pars$rel_symptoms <- 1
-  pars$rel_scarlet_fever <- 1
-  pars[names(no_study_parameters(n_group))] <- no_study_parameters(n_group)
-  ## The contact matrix was the per-capita matrix C, held fixed; the model
-  ## now takes the pairwise contact intensity gamma = C[i, j] / N[j], which
-  ## gives the same contacts while the age groups are the size they start at
-  pars$gamma <- pars$m / rep(pars$N0, each = n_group)
-  pars$m <- NULL
-  pars$gamma_school <- matrix(0, n_group, n_group)
-  pars$school_open <- 1
-  pars$omega <- matrix(pars$omega, n_group, 1)
-  ## there was a single rate of ageing, for every age group
-  pars$r_age <- rep(pars$r_age, length.out = n_group)
-  pars$ukhsa_band <- legacy_ukhsa_band(n_group)
-  pars[names(no_igas_age_parameters(n_group))] <-
-    no_igas_age_parameters(n_group)
-  pars$U0 <- array(pars$U0, c(n_group, 1))
-  for (nm in c("A0", "E0", "S0", "P0", "F0", "R0")) {
-    pars[[nm]] <- array(pars[[nm]], c(n_group, 1, length(pars[[nm]]) / n_group))
-  }
-  pars
-}
-
-## The age-structured model of gasworks 0.3.6 had 16 age groups, the first
-## being all those under 5, and six UKHSA age bands, the first of them "04".
-## The model now splits that band into "00" and "01_04", so here the old
-## band "04" (age group 1) takes the place of "01_04" and band "00" is left
-## empty; the other bands hold the age groups that they did. Without the 16
-## age groups there were no outputs by band, which is all zeros.
-legacy_ukhsa_band <- function(n_group) {
-  band <- matrix(0, length(ukhsa_age_group_names()), n_group,
-                 dimnames = list(ukhsa_age_group_names(), NULL))
-  if (n_group == 16) {
-    idx <- list("01_04" = 1, "05_14" = 2:3, "15_44" = 4:9, "45_64" = 10:13,
-                "65_74" = 14:15, "75" = 16)
-    for (nm in names(idx)) {
-      band[nm, idx[[nm]]] <- 1
-    }
-  }
-  unname(band)
-}
-
-## Names in the reference from gasworks 0.3.6 as they are now: its band
-## "04" is compared with band "01_04" (see legacy_ukhsa_band)
-upgrade_legacy_names <- function(nms) {
-  sub("_04$", "_01_04", nms)
-}
-
 ## Simulate deterministically, returning a list with one array per model
 ## variable; the last dimension of each is time
 simulate_deterministic <- function(pars, times) {
@@ -110,7 +55,7 @@ simulate_deterministic <- function(pars, times) {
 ## compartment, from a list of unpacked states; any further dimensions
 ## (particles, time) are kept
 people_by_class <- function(y) {
-  compartments <- c("A", "E", "S", "P", "F", "R")
+  compartments <- c("A", "E", "S", "P", "F")
   total <- y$U
   for (nm in compartments) {
     ## sum over the stages of the compartment (the third dimension)

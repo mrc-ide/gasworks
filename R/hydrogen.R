@@ -19,7 +19,7 @@ hydrogen_fitted_states <- function() {
 hydrogen_saved_states <- function() {
   c("daily_gas_pharyngitis_rate", "daily_scarlet_fever_rate",
     "scarlet_fever_cases", "igas_inc", "etiologic_fraction",
-    "prev_R", "prev_A", "N", "births_inc", "net_leavers_inc",
+    "prev_A", "N", "births_inc", "net_leavers_inc",
     "infections_inc", "gas_pharyngitis_inc", "scarlet_fever_inc")
 }
 

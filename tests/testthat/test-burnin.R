@@ -29,7 +29,6 @@ test_that("the starting position applies at the start of the burn-in", {
                       burnin = 28)
   expect_true(all(y["U", , 1] == c(pars$U0)))
   expect_true(all(y["A", , 1] == c(pars$A0)))
-  expect_true(all(y["R", , 1] == c(pars$R0)))
   expect_true(all(y[c("E", "S1", "S2", "P", "F1", "F2"), , 1] == 0))
   ## by day zero, there is symptomatic infection
   expect_true(all(y[c("E", "S1", "S2", "P", "F1", "F2"), , 2] > 0))

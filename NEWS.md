@@ -1,3 +1,8 @@
+# gasworks 0.10.0
+
+* The period of complete immunity after infection (the compartment `R`) has been removed from the model: immunity is partial only, through the exposure classes (`n_class`, `eta_U`, `eta_S`, `eta_F`). Everybody whose infection ends returns at once to the uninfected, one exposure class up, as they already did when `delta_R` was zero (the default since 0.5.0), so a model that did not use complete immunity is unchanged. The model no longer has the state `R` or the output `prev_R`, which is also dropped from `hydrogen_saved_states()` and `helium_saved_states()`, and `initial_parameters()` no longer returns `R0`.
+* The parameters `delta_R`, `p_R`, `k_R`, `prev_R` (in the age-structured model its spline coefficients `b0_prev_R`, `b1_prev_R` and `b2_prev_R`) and the initial state `R0` must no longer be given: `model_parameters()` and `initial_parameters()`, and so the transforms and packers, fail if any of them is. The parameters of `example_parameters()` had half the population start with complete immunity; they now have none, and a `beta` of 1 in place of 2.
+
 # gasworks 0.9.0
 
 * The risk of invasive disease on exposure can follow a curve by age with three parameters, in place of a risk for each of the eight bands of age: the fitted parameters `igas_age_infant`, `igas_age_decline` and `igas_age_rise` (see `helium_create_transform()`) are those of the new function `igas_age_curve()`, the sum of a risk that falls exponentially from birth and one that rises exponentially with age, relative to the risk at the age of 30. The relative risk of an age group is the mean of the curve over its years of age. The parameters `rel_igas_<band>` remain as the alternative; the two cannot be given together.

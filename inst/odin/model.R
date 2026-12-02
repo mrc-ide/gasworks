@@ -18,8 +18,7 @@ n_group <- parameter(1, type = "integer", constant = TRUE)
 ## until then, so that an infected person's class counts the infections they
 ## had completed when they were infected.
 ##
-## With one class (the default) there is no partial immunity, and the only
-## protection is the period of complete immunity (R) described below.
+## With one class (the default) there is no immunity.
 n_class <- parameter(1, type = "integer", constant = TRUE)
 rel_susceptibility <- parameter()
 rel_symptoms <- parameter()
@@ -42,23 +41,20 @@ update(E[, , ]) <- E[i, j, k] + dem_E[i, j, k] + gas_E[i, j, k]
 update(S[, , ]) <- S[i, j, k] + dem_S[i, j, k] + gas_S[i, j, k]
 update(P[, , ]) <- P[i, j, k] + dem_P[i, j, k] + gas_P[i, j, k]
 update(F[, , ]) <- F[i, j, k] + dem_F[i, j, k] + gas_F[i, j, k]
-update(R[, , ]) <- R[i, j, k] + dem_R[i, j, k] + gas_R[i, j, k]
 update(N[])     <- N[i] + dem_N[i]
 
 n_Nx[] <- sum(n_Ux[i, ]) + sum(n_Ex[i, , ]) + sum(n_Ax[i, , ]) +
-  sum(n_Sx[i, , ]) + sum(n_Px[i, , ]) + sum(n_Fx[i, , ]) + sum(n_Rx[i, , ])
+  sum(n_Sx[i, , ]) + sum(n_Px[i, , ]) + sum(n_Fx[i, , ])
 
 dem_N[] <- sum(dem_U[i, ]) + sum(dem_E[i, , ]) + sum(dem_A[i, , ]) +
-  sum(dem_S[i, , ]) + sum(dem_P[i, , ]) + sum(dem_F[i, , ]) +
-  sum(dem_R[i, , ])
+  sum(dem_S[i, , ]) + sum(dem_P[i, , ]) + sum(dem_F[i, , ])
 
 ## Output prevalence
 update(prev_A[]) <- sum(A[i, , ]) / N[i]
-update(prev_R[]) <- sum(R[i, , ]) / N[i]
 ## Proportion of each age group in each exposure class (in any compartment)
 update(prev_class[, ]) <- (
   U[i, j] + sum(A[i, j, ]) + sum(E[i, j, ]) + sum(S[i, j, ]) +
-    sum(P[i, j, ]) + sum(F[i, j, ]) + sum(R[i, j, ])) / N[i]
+    sum(P[i, j, ]) + sum(F[i, j, ])) / N[i]
 
 ## Output incidence flows:
 update(births_inc) <- births_inc + sum(n_xU[])
@@ -262,9 +258,6 @@ r_E[]  <- k_E / delta_E
 r_S[]  <- k_S / delta_S
 r_P[]  <- k_P / delta_P
 r_F[]  <- k_F / delta_F
-## Complete immunity (R) is optional: if its duration is zero then nobody
-## enters R, and anybody who starts there leaves on the first step
-p_leave_R <- if (delta_R > 0) 1 - exp(-k_R / delta_R * dt) else 1
 # rate of developing iGAS
 ## (the risk of invasive disease on exposure can differ by age group)
 r_I[]  <- foi[i] * p_I * rel_igas[i]
@@ -282,7 +275,6 @@ n_Ex[, , ] <- round(E[i, j, k] * omega_t[i] * dt_week)
 n_Sx[, , ] <- round(S[i, j, k] * omega_t[i] * dt_week)
 n_Px[, , ] <- round(P[i, j, k] * omega_t[i] * dt_week)
 n_Fx[, , ] <- round(F[i, j, k] * omega_t[i] * dt_week)
-n_Rx[, , ] <- round(R[i, j, k] * omega_t[i] * dt_week)
 
 ## calculate net ageing, at the rate for each age group (r_age: the last,
 ## which nobody ages out of, is not used); people keep their exposure class
@@ -299,8 +291,6 @@ n_Pi[, , ] <- (if (i > 1) P[i - 1, j, k] * r_age[i - 1] else 0) -
   (if (i < n_group) P[i, j, k] * r_age[i] else 0)
 n_Fi[, , ] <- (if (i > 1) F[i - 1, j, k] * r_age[i - 1] else 0) -
   (if (i < n_group) F[i, j, k] * r_age[i] else 0)
-n_Ri[, , ] <- (if (i > 1) R[i - 1, j, k] * r_age[i - 1] else 0) -
-  (if (i < n_group) R[i, j, k] * r_age[i] else 0)
 
 ## Calculate all demographic changes; births have never been infected, so
 ## enter the first exposure class
@@ -311,7 +301,6 @@ dem_E[, , ] <- round(n_Ei[i, j, k] * dt_week) - n_Ex[i, j, k]
 dem_S[, , ] <- round(n_Si[i, j, k] * dt_week) - n_Sx[i, j, k]
 dem_P[, , ] <- round(n_Pi[i, j, k] * dt_week) - n_Px[i, j, k]
 dem_F[, , ] <- round(n_Fi[i, j, k] * dt_week) - n_Fx[i, j, k]
-dem_R[, , ] <- round(n_Ri[i, j, k] * dt_week) - n_Rx[i, j, k]
 
 ## Draws from binomial distributions for numbers leaving each compartment
 ## all demographic transitions are done first
@@ -321,7 +310,6 @@ n_E[, , ] <- Binomial(E[i, j, k] + dem_E[i, j, k], 1 - exp(-r_E[i] * dt))
 n_S[, , ] <- Binomial(S[i, j, k] + dem_S[i, j, k], 1 - exp(-r_S[i] * dt))
 n_P[, , ] <- Binomial(P[i, j, k] + dem_P[i, j, k], 1 - exp(-r_P[i] * dt))
 n_F[, , ] <- Binomial(F[i, j, k] + dem_F[i, j, k], 1 - exp(-r_F[i] * dt))
-n_R[, , ] <- Binomial(R[i, j, k] + dem_R[i, j, k], p_leave_R)
 
 # Number developing iGAS, applies to whole population
 n_I[] <- Binomial(N[i] + dem_N[i], 1 - exp(-r_I[i] * dt_week))
@@ -331,21 +319,16 @@ n_I[] <- Binomial(N[i] + dem_N[i], 1 - exp(-r_I[i] * dt_week))
 ## becomes scarlet fever, depend on the exposure class.
 n_UE[, ] <- Binomial(n_U[i, j], p_S * rel_symptoms[j])
 n_UA[, ] <- n_U[i, j] - n_UE[i, j]
-n_AR[, ] <- Binomial(n_A[i, j, k_A], p_R)
-n_AU[, ] <- n_A[i, j, k_A] - n_AR[i, j]
 n_EP[, ] <- Binomial(n_E[i, j, k_E], p_F * rel_scarlet_fever[j])
 n_ES[, ] <- n_E[i, j, k_E] - n_EP[i, j]
-n_SR[, ] <- n_S[i, j, k_S]
 n_PF[, ] <- n_P[i, j, k_P]
-n_FR[, ] <- n_F[i, j, k_F]
-n_RU[, ] <- n_R[i, j, k_R]
 
-## Those whose infection ends with complete immunity enter R, unless it has
-## no duration, in which case they return to U at once
-use_R <- if (delta_R > 0) 1 else 0
-n_xR[, ] <- n_AR[i, j] + n_SR[i, j] + n_FR[i, j]
-## Everybody returning to U, by the exposure class they were infected in
-n_return[, ] <- n_AU[i, j] + n_RU[i, j] + (1 - use_R) * n_xR[i, j]
+## Everybody whose infection ends (carriage, pharyngitis or scarlet fever)
+## returns to U at once, by the exposure class they were infected in
+n_AU[, ] <- n_A[i, j, k_A]
+n_SU[, ] <- n_S[i, j, k_S]
+n_FU[, ] <- n_F[i, j, k_F]
+n_return[, ] <- n_AU[i, j] + n_SU[i, j] + n_FU[i, j]
 
 ## GAS transitions. Those returning to U move up one exposure class, except
 ## from the last class, which they stay in.
@@ -356,8 +339,6 @@ gas_A[, , ] <- (if (k == 1) n_UA[i, j] else n_A[i, j, k - 1]) - n_A[i, j, k]
 gas_S[, , ] <- (if (k == 1) n_ES[i, j] else n_S[i, j, k - 1]) - n_S[i, j, k]
 gas_P[, , ] <- (if (k == 1) n_EP[i, j] else n_P[i, j, k - 1]) - n_P[i, j, k]
 gas_F[, , ] <- (if (k == 1) n_PF[i, j] else n_F[i, j, k - 1]) - n_F[i, j, k]
-gas_R[, , ] <- (if (k == 1) use_R * n_xR[i, j]
-                else n_R[i, j, k - 1]) - n_R[i, j, k]
 
 ## Initial states:
 initial(U[, ]) <- U0[i, j]
@@ -366,13 +347,11 @@ initial(E[, , ]) <- E0[i, j, k]
 initial(S[, , ]) <- S0[i, j, k]
 initial(P[, , ]) <- P0[i, j, k]
 initial(F[, , ]) <- F0[i, j, k]
-initial(R[, , ]) <- R0[i, j, k]
 N0_class[, ] <- U0[i, j] + sum(A0[i, j, ]) + sum(E0[i, j, ]) +
-  sum(S0[i, j, ]) + sum(P0[i, j, ]) + sum(F0[i, j, ]) + sum(R0[i, j, ])
+  sum(S0[i, j, ]) + sum(P0[i, j, ]) + sum(F0[i, j, ])
 N0_group[] <- sum(N0_class[i, ])
 initial(N[]) <- N0_group[i]
 initial(prev_A[]) <- sum(A0[i, , ]) / N0_group[i]
-initial(prev_R[]) <- sum(R0[i, , ]) / N0_group[i]
 initial(prev_class[, ]) <- N0_class[i, j] / N0_group[i]
 initial(contacts[]) <- 0
 
@@ -436,7 +415,6 @@ E0 <- parameter()
 S0 <- parameter()
 P0 <- parameter()
 F0 <- parameter()
-R0 <- parameter()
 
 beta <- parameter()
 gamma <- parameter()
@@ -444,7 +422,6 @@ sigma <- parameter()
 t0 <- parameter(0) # day of model initialisation
 t_s <- parameter()
 p_S <- parameter()
-p_R <- parameter()
 p_I <- parameter()
 p_F <- parameter()
 p_T <- parameter()
@@ -453,13 +430,11 @@ delta_E <- parameter()
 delta_S <- parameter()
 delta_P <- parameter()
 delta_F <- parameter()
-delta_R <- parameter()
 k_A <- parameter(type = "integer", constant = TRUE)
 k_E <- parameter(type = "integer", constant = TRUE)
 k_S <- parameter(type = "integer", constant = TRUE)
 k_P <- parameter(type = "integer", constant = TRUE)
 k_F <- parameter(type = "integer", constant = TRUE)
-k_R <- parameter(type = "integer", constant = TRUE)
 theta_A <- parameter()
 
 alpha <- parameter() # time-varying number of births
@@ -521,12 +496,10 @@ dim(E, E0) <- c(n_group, n_class, k_E)
 dim(S, S0) <- c(n_group, n_class, k_S)
 dim(P, P0) <- c(n_group, n_class, k_P)
 dim(F, F0) <- c(n_group, n_class, k_F)
-dim(R, R0) <- c(n_group, n_class, k_R)
 dim(N, N0_group, r_age) <- n_group
 dim(N0_class) <- c(n_group, n_class)
 
 dim(prev_A) <- n_group
-dim(prev_R) <- n_group
 dim(prev_class) <- c(n_group, n_class)
 dim(contacts) <- n_group
 
@@ -546,14 +519,12 @@ dim(n_E, n_Ex, n_Ei, dem_E, gas_E) <- c(n_group, n_class, k_E)
 dim(n_S, n_Sx, n_Si, dem_S, gas_S) <- c(n_group, n_class, k_S)
 dim(n_P, n_Px, n_Pi, dem_P, gas_P) <- c(n_group, n_class, k_P)
 dim(n_F, n_Fx, n_Fi, dem_F, gas_F) <- c(n_group, n_class, k_F)
-dim(n_R, n_Rx, n_Ri, dem_R, gas_R) <- c(n_group, n_class, k_R)
 dim(n_I) <- n_group
 dim(n_Nx) <- n_group
 dim(dem_N) <- n_group
 
-dim(n_UE, n_UA, n_AR, n_AU, n_EP, n_ES, n_SR, n_PF, n_FR, n_RU) <-
-  c(n_group, n_class)
-dim(n_xR, n_return) <- c(n_group, n_class)
+dim(n_UE, n_UA, n_EP, n_ES, n_PF) <- c(n_group, n_class)
+dim(n_AU, n_SU, n_FU, n_return) <- c(n_group, n_class)
 
 dim(w) <- n_group
 dim(gas_pharyngitis_inc_by_group) <- n_group

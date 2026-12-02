@@ -153,7 +153,7 @@ test_that("hydrogen_packer", {
                    gamma = matrix(0))
   gas_pars <- example_gas_parameters()
   gas_pars$q_F <- NULL
-  nms <- c("beta", "q_F_2014", "q_F_2020", "k_gp", "delta_R")
+  nms <- c("beta", "q_F_2014", "q_F_2020", "k_gp", "delta_A")
   fixed <- gas_pars[setdiff(names(gas_pars), nms)]
 
   packer <- hydrogen_packer(nms, dem_pars, fixed)

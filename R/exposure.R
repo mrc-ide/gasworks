@@ -36,8 +36,7 @@ exposure_effect <- function(eta, n_class) {
 ##'     that would accompany it in a steady state.
 ##'   * A person in class `k` is infected at that force of infection
 ##'     multiplied by `rel_susceptibility[k]`, and joins the next class once
-##'     the infection (and any period of complete immunity) is over. The
-##'     last class is absorbing.
+##'     the infection is over. The last class is absorbing.
 ##'
 ##'   The symptomatic prevalence depends on which classes infections occur
 ##'   in, and so on the answer; the equations are solved by iteration.
@@ -49,8 +48,8 @@ exposure_effect <- function(eta, n_class) {
 ##'   since their members were in younger groups are represented only
 ##'   through the model's own (exponential) ageing.
 ##' @param pars A list of model parameters containing `n_class`, `N0`,
-##'   `prev_A`, `beta`, `gamma`, `theta_A`, `p_S`, `p_F`, `p_R`, the durations
-##'   `delta_A`, `delta_E`, `delta_S`, `delta_P`, `delta_F` and `delta_R`,
+##'   `prev_A`, `beta`, `gamma`, `theta_A`, `p_S`, `p_F`, the durations
+##'   `delta_A`, `delta_E`, `delta_S`, `delta_P` and `delta_F`,
 ##'   `rel_susceptibility`, `rel_symptoms`, `rel_scarlet_fever`, `alpha` and
 ##'   `r_age`
 ##' @return A matrix with a row for each age group and a column for each
@@ -77,10 +76,9 @@ initial_exposure <- function(pars) {
 
   ## Mean time (in weeks) from infection to returning to the uninfected
   ## compartment, by class
-  delta_R <- pars$delta_R
   symptomatic <- pars$delta_E + (1 - p_F) * pars$delta_S +
-    p_F * (pars$delta_P + pars$delta_F) + delta_R
-  asymptomatic <- pars$delta_A + pars$p_R * delta_R
+    p_F * (pars$delta_P + pars$delta_F)
+  asymptomatic <- pars$delta_A
   episode <- (q * symptomatic + (1 - q) * asymptomatic) / 7
 
   ## Rate (per week) at which each age group is replenished: by births for

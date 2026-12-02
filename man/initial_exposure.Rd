@@ -8,8 +8,8 @@ initial_exposure(pars)
 }
 \arguments{
 \item{pars}{A list of model parameters containing \code{n_class}, \code{N0},
-\code{prev_A}, \code{beta}, \code{gamma}, \code{theta_A}, \code{p_S}, \code{p_F}, \code{p_R}, the durations
-\code{delta_A}, \code{delta_E}, \code{delta_S}, \code{delta_P}, \code{delta_F} and \code{delta_R},
+\code{prev_A}, \code{beta}, \code{gamma}, \code{theta_A}, \code{p_S}, \code{p_F}, the durations
+\code{delta_A}, \code{delta_E}, \code{delta_S}, \code{delta_P} and \code{delta_F},
 \code{rel_susceptibility}, \code{rel_symptoms}, \code{rel_scarlet_fever}, \code{alpha} and
 \code{r_age}}
 }
@@ -38,8 +38,7 @@ That prevalence is the initial prevalence of carriage \code{prev_A}
 that would accompany it in a steady state.
 \item A person in class \code{k} is infected at that force of infection
 multiplied by \code{rel_susceptibility[k]}, and joins the next class once
-the infection (and any period of complete immunity) is over. The
-last class is absorbing.
+the infection is over. The last class is absorbing.
 }
 
 The symptomatic prevalence depends on which classes infections occur

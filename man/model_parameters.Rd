@@ -13,9 +13,7 @@ model_parameters(
 }
 \arguments{
 \item{gas_pars}{A list of named model parameters. Those describing
-immunity (\code{n_class}, \code{eta_U}, \code{eta_S}, \code{eta_F}, \code{delta_R}, \code{p_R} and
-\code{prev_R})
-are optional.}
+immunity (\code{n_class}, \code{eta_U}, \code{eta_S} and \code{eta_F}) are optional.}
 
 \item{initial_pars}{default NULL uses \code{\link[=initial_parameters]{initial_parameters()}} to
 calculate the starting position}
@@ -31,10 +29,7 @@ A list of all model parameters
 Create the list of parameters required by the \link{model} from
 the parameters that describe GAS.
 
-Immunity is described by two mechanisms, either or both of which can
-be used:
-\itemize{
-\item Partial immunity that accumulates with exposure. The population is
+Immunity is partial, and accumulates with exposure. The population is
 divided into \code{n_class} exposure classes by the number of infections
 that each person has completed. Each completed infection (with or
 without symptoms) multiplies susceptibility to infection by \code{eta_U},
@@ -43,9 +38,10 @@ the probability that a symptomatic infection becomes scarlet fever
 by \code{eta_F}, up to \code{n_class - 1} infections. The effect of each class
 can instead be given directly, as vectors \code{rel_susceptibility},
 \code{rel_symptoms} and \code{rel_scarlet_fever}.
-The default, one class, has no partial immunity.
-\item A period of complete immunity (lasting \code{delta_R} days on average)
-that follows every symptomatic infection, and a proportion \code{p_R} of
-asymptomatic infections. The default, a duration of zero, has none.
-}
+The default, one class, has no immunity.
+
+There is no period of complete immunity after infection: it has been
+removed from the model, and it is an error to give its parameters
+(\code{delta_R}, \code{p_R}, \code{k_R}, \code{prev_R} or its spline coefficients, or the
+initial state \code{R0}).
 }

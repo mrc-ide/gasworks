@@ -232,8 +232,12 @@ test_that("invasive disease is counted by age over each period", {
   expect_true(all(y$igas_age_share[, 1:8] == 0))
 
   ## the share of a band is the risk-weighted exposure of its age groups
+  ## (to first order in the risk, so this is checked where it is small)
   bands <- helium_igas_age_bands()
-  flat <- simulate_deterministic(igas_pars(igas), days)
+  rare <- igas_pars(igas, rel_igas_75 = 4, rel_igas_10_14 = 0.3, p_I = 1e-5)
+  share <- array(simulate_deterministic(rare, days)$igas_age_share,
+                 c(8, 2, 85))
+  flat <- simulate_deterministic(igas_pars(igas, p_I = 1e-5), days)
   flat_count <- array(flat$igas_age_count, c(8, 2, 85))[, , 85]
   rel <- vapply(bands, function(i) pars$rel_igas[[i[[1]]]], numeric(1))
   expect_equal(share[, , 85],

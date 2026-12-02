@@ -16,7 +16,7 @@ contact_pars <- function(n, carriers,
   gas_pars$sigma <- 0
   gas_pars$gamma_school <- gamma_school
   pars <- model_parameters(gas_pars, demographic_pars = dem_pars)
-  for (nm in c("U0", "A0", "E0", "S0", "P0", "F0", "R0")) {
+  for (nm in c("U0", "A0", "E0", "S0", "P0", "F0")) {
     pars[[nm]][] <- 0
   }
   pars$U0[, 1] <- n - carriers

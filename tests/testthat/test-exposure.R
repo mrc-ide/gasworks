@@ -23,14 +23,10 @@ stable_demography <- function() {
        r_age = r_age, gamma = matrix(1 / (4 * n), 4, 4))
 }
 
-## GAS parameters with partial immunity only (no period of complete
-## immunity) and no seasonality; arguments replace the defaults
+## GAS parameters with no seasonality; arguments replace the defaults
 exposure_gas_parameters <- function(n_group = 1, n_class = 3, ...) {
   pars <- example_gas_parameters(n_group)
   pars$sigma <- 0
-  pars$prev_R <- rep(0, n_group)
-  pars$delta_R <- 0
-  pars$p_R <- 0
   pars$n_class <- n_class
   modifyList(pars, list(...))
 }
@@ -44,13 +40,13 @@ exposure_parameters <- function(n_group = 1, n_class = 3, ...,
 ## Remove everybody from the initial state, so that a test can put people
 ## exactly where it wants them
 clear_initial <- function(pars) {
-  for (nm in c("U0", "A0", "E0", "S0", "P0", "F0", "R0")) {
+  for (nm in c("U0", "A0", "E0", "S0", "P0", "F0")) {
     pars[[nm]][] <- 0
   }
   pars
 }
 
-infected_compartments <- c("A", "E", "S", "P", "F", "R")
+infected_compartments <- c("A", "E", "S", "P", "F")
 
 ## ---------------------------------------------------------------------------
 ## 1. Structure
@@ -64,7 +60,6 @@ test_that("the model has a dimension for the exposure class", {
   expect_equal(dim(y$A), c(2, 3, pars$k_A, 4, 2))
   expect_equal(dim(y$S), c(2, 3, pars$k_S, 4, 2))
   expect_equal(dim(y$F), c(2, 3, pars$k_F, 4, 2))
-  expect_equal(dim(y$R), c(2, 3, pars$k_R, 4, 2))
   expect_equal(dim(y$prev_class), c(2, 3, 4, 2))
   ## quantities that are not divided by class keep their shape
   expect_equal(dim(y$N), c(2, 4, 2))
@@ -88,8 +83,7 @@ test_that("a single class is the default, and has no effect", {
 
 test_that("classes that have no effect do not change the dynamics", {
   ## With the same susceptibility and symptoms in every class, the totals
-  ## over the classes must be those of the model with a single class. Both
-  ## partial and complete immunity are in use here.
+  ## over the classes must be those of the model with a single class.
   compare <- function(n_group, demographic_pars, tolerance,
                       tolerance_leavers = tolerance) {
     gas_pars <- example_gas_parameters(n_group)
@@ -107,7 +101,6 @@ test_that("classes that have no effect do not change the dynamics", {
     share <- share / rowSums(share)
     pars4$U0[] <- split_by_proportion(pars1$U0[, 1], share)
     pars4$A0[, , 1] <- split_by_proportion(pars1$A0[, 1, 1], share)
-    pars4$R0[, , 1] <- split_by_proportion(pars1$R0[, 1, 1], share)
 
     y1 <- simulate_deterministic(pars1, times)
     y4 <- simulate_deterministic(pars4, times)
@@ -121,7 +114,7 @@ test_that("classes that have no effect do not change the dynamics", {
       expect_equal(apply(y4[[nm]], c(1, 3, 4), sum),
                    apply(y1[[nm]], c(1, 3, 4), sum), tolerance = tolerance)
     }
-    same <- c("N", "prev_A", "prev_R", "infections_inc", "igas_inc",
+    same <- c("N", "prev_A", "infections_inc", "igas_inc",
               "gas_pharyngitis_inc", "scarlet_fever_inc",
               "gas_pharyngitis_inc_by_group", "scarlet_fever_inc_by_group",
               "daily_gas_pharyngitis_rate", "daily_scarlet_fever_rate",
@@ -191,26 +184,7 @@ test_that("every completed infection moves a person up one class", {
     y
   }
 
-  ## with no period of complete immunity
-  y <- check(pars)
-  expect_true(all(y$R == 0))
-
-  ## and with one, which everybody passes through, in the class that they
-  ## were infected in, before moving up
-  pars$delta_R <- 100
-  pars$p_R <- 1
-  y <- check(pars)
-  expect_true(all(y$R[1, 3:4, , , ] == 0))
-  expect_true(all(y$R[1, 1, 1, , 10] > 0))
-  expect_true(all(y$R[1, 2, 1, , 10] > 0))
-  expect_true(all(y$R[1, 1, 1, , ] <= 1000))
-  expect_true(all(y$R[1, 2, 1, , ] <= 2000))
-
-  ## carriers who do not gain complete immunity move up all the same
-  pars$p_R <- 0
-  y <- check(pars)
-  expect_true(all(y$R[1, 1, , , ] == 0))
-  expect_true(all(y$R[1, 2, 1, , 10] > 0))
+  check(pars)
 })
 
 test_that("the last class is absorbing", {
@@ -318,38 +292,6 @@ test_that("the population by class adds up", {
   ## prevalences are shares of the whole age group
   expect_equal(y$prev_A[, , -1],
                (apply(y$A, c(1, 4, 5), sum) / y$N)[, , -n])
-  expect_equal(y$prev_R[, , -1],
-               (apply(y$R, c(1, 4, 5), sum) / y$N)[, , -n])
-})
-
-test_that("complete immunity is optional", {
-  pars <- exposure_parameters(n_class = 3, p_R = 1, eta_U = 0.5)
-  times <- seq(0, 364, by = 7)
-
-  ## with no duration, nobody ever has complete immunity
-  expect_equal(pars$delta_R, 0)
-  y <- simulate_unpacked(pars, times, n_particles = 3)
-  expect_true(all(y$infections_inc[, -1] > 0))
-  expect_true(all(y$R == 0))
-  expect_true(all(y$prev_R == 0))
-
-  ## with a duration, those recovering do
-  pars$delta_R <- 50
-  y <- simulate_unpacked(pars, times, n_particles = 3)
-  expect_true(all(apply(y$R, 4:5, sum)[, -1] > 0))
-  expect_true(all(y$prev_R[, , -(1:2)] > 0))
-
-  ## anybody who starts with complete immunity that has no duration loses
-  ## it at the first step, moving up a class as if recovering
-  pars <- exposure_parameters(n_class = 3, beta = 0, prev_A = 0)
-  pars <- clear_initial(pars)
-  pars$U0[1, ] <- c(10, 20, 30)
-  pars$R0[1, , 1] <- c(1000, 2000, 3000)
-  y <- simulate_unpacked(pars, 0:2, n_particles = 3)
-  expect_true(all(y$R[1, , 1, , 1] == c(1000, 2000, 3000)))
-  expect_true(all(y$R[, , , , -1] == 0))
-  expect_true(all(y$U[1, , , 2] == c(10, 20 + 1000, 30 + 2000 + 3000)))
-  expect_true(all(y$U[1, , , 3] == c(10, 20 + 1000, 30 + 2000 + 3000)))
 })
 
 test_that("the deterministic model is the mean of the stochastic model", {
@@ -615,17 +557,39 @@ test_that("model_parameters describes immunity", {
   gas_pars <- exposure_gas_parameters(n_class = 3L)
   expect_identical(model_parameters(gas_pars)$n_class, 3L)
 
-  ## complete immunity is off unless asked for
+})
+
+test_that("the parameters of complete immunity are refused", {
+  ## the period of complete immunity has been removed from the model, and
+  ## its parameters are not carried without effect
   gas_pars <- example_gas_parameters()
-  gas_pars$delta_R <- gas_pars$p_R <- gas_pars$prev_R <- NULL
+  expect_silent(model_parameters(gas_pars))
+  msg <- "The period of complete immunity has been removed from the model"
+  for (nm in c("delta_R", "p_R", "k_R", "prev_R")) {
+    expect_error(model_parameters(modifyList(gas_pars, setNames(list(0), nm))),
+                 paste0(msg, ": remove '", nm, "' from the parameters"))
+  }
+  expect_error(
+    model_parameters(c(gas_pars, list(delta_R = 100, p_R = 0.3))),
+    "remove 'delta_R', 'p_R' from the parameters")
+
+  ## nor is a starting position for it
   pars <- model_parameters(gas_pars)
-  expect_equal(pars$delta_R, 0)
-  expect_equal(pars$p_R, 0)
-  expect_equal(pars$prev_R, 0)
-  expect_true(all(pars$R0 == 0))
-  y <- model_simulate(pars, c(0, 7, 14), n_particles = 2, seed = 1L)
-  expect_true(all(y["R", , ] == 0))
-  expect_true(all(y["infections_inc", , -1] > 0))
+  init <- initial_parameters(pars)
+  expect_setequal(names(init), c("U0", "A0", "E0", "S0", "P0", "F0"))
+  expect_silent(model_parameters(gas_pars, initial_pars = init))
+  init$R0 <- array(0, c(1, 1, 1))
+  expect_error(model_parameters(gas_pars, initial_pars = init),
+               paste0(msg, ": remove 'R0'"))
+  expect_error(initial_parameters(c(pars, list(prev_R = 0.1))),
+               paste0(msg, ": remove 'prev_R'"))
+
+  ## in the age-structured model, nor are the coefficients of its spline
+  transform <- helium_create_transform(NULL)
+  gas_pars <- example_helium_parameters()
+  expect_silent(transform(gas_pars))
+  expect_error(transform(c(gas_pars, list(b0_prev_R = 75, b1_prev_R = 2))),
+               paste0(msg, ": remove 'b0_prev_R', 'b1_prev_R'"))
 })
 
 test_that("check_gas_parameters checks immunity", {
@@ -653,7 +617,6 @@ test_that("check_gas_parameters checks immunity", {
         error = "'rel_scarlet_fever' must be greater than or equal to 0")
   check(rel_scarlet_fever = c(1, 2000, 0.5),
         error = "'p_F \\* rel_scarlet_fever' must be between 0 and 1")
-  check(delta_R = -1, error = "'delta_R' must be greater than or equal to 0")
   check(U0 = pars$U0[, 1:2], error = "'U0' must be of length 6")
   check(U0 = t(pars$U0), error = "'U0' must be of dimension 2, 3")
   check(A0 = pars$A0[, 1, , drop = FALSE], error = "'A0' must be of length 6")
@@ -661,13 +624,11 @@ test_that("check_gas_parameters checks immunity", {
         error = "'S0' must be of dimension 2, 3, 2")
   check(U0 = pars$U0 - 1e9,
         error = "'U0' must be greater than or equal to 0")
-  check(R0 = pars$R0 + 0.5, error = "'R0' must be an integer")
+  check(F0 = pars$F0 + 0.5, error = "'F0' must be an integer")
 
-  ## a relative susceptibility above 1 is allowed, as is a model with a
-  ## period of complete immunity
+  ## a relative susceptibility above 1 is allowed
   expect_silent(check_gas_parameters(
-    modifyList(pars, list(rel_susceptibility = c(1, 2, 3), delta_R = 10)),
-    2))
+    modifyList(pars, list(rel_susceptibility = c(1, 2, 3))), 2))
   ## parameters with no classes are those of a single class
   pars1 <- example_parameters()
   pars1$n_class <- NULL
@@ -815,10 +776,8 @@ test_that("initial_exposure is a distribution over the classes", {
   ## less immunity against infection means more second infections
   expect_true(all(exposed(eta_U = 0.9)[, 2] > at_least[, 2]))
 
-  ## less transmission means fewer, as does being infected (or immune) for
-  ## longer
+  ## less transmission means fewer
   expect_true(all(exposed(beta = 0.1) < at_least))
-  expect_true(all(exposed(delta_R = 5000, p_R = 1) < at_least))
 })
 
 test_that("initial_exposure with no transmission is all in the first class", {
@@ -907,9 +866,8 @@ test_that("initial_exposure solves its equations", {
 
     ## time from infection to being uninfected again, in weeks
     episode <- (q * (pars$delta_E + (1 - p_f) * pars$delta_S +
-                       p_f * (pars$delta_P + pars$delta_F) +
-                       pars$delta_R) +
-                  (1 - q) * (pars$delta_A + pars$p_R * pars$delta_R)) / 7
+                       p_f * (pars$delta_P + pars$delta_F)) +
+                  (1 - q) * pars$delta_A) / 7
     turnover <- c(pars$alpha, pars$r_age[-4] * pars$N0[-4]) / pars$N0
     arrivals <- rbind(c(1, 0, 0, 0), p[-4, ])
     for (i in 1:4) {
@@ -925,9 +883,6 @@ test_that("initial_exposure solves its equations", {
   ## the population is spread over the classes, so the check has force
   expect_true(all(p > 0.01))
   expect_true(all(p < 0.9))
-  ## with complete immunity as well
-  check(beta = 0.3, eta_U = 0.7, eta_S = 0.5, p_S = 0.4, delta_A = 60,
-        theta_A = 0.5, prev_A = rep(0.005, 4), delta_R = 200, p_R = 0.5)
   ## and with stronger feedback from symptoms to transmission
   check(beta = 0.2, eta_U = 0.9, eta_S = 0.1, p_S = 0.9, delta_A = 20,
         theta_A = 0.1)
@@ -977,10 +932,7 @@ test_that("initial_exposure is close to the equilibrium of the model", {
   expect_true(all(p > 0.05))
   expect_true(all(p < 0.6))
 
-  ## with a period of complete immunity
-  check(dem_pars, beta = 1, p_S = 0.4, delta_A = 60, theta_A = 0.5,
-        eta_U = 0.7, eta_S = 0.5, delta_R = 100, p_R = 0.3)
-  ## and for a single group
+  ## for a single group
   check(demographic_parameters(1), beta = 1, p_S = 0.4, delta_A = 150,
         theta_A = 0.5, eta_U = 0.3, eta_S = 0.2)
   ## with scarlet fever that is common, slow, and mostly a first infection
@@ -993,18 +945,15 @@ test_that("initial_parameters divides people between the classes", {
   dem_pars <- stable_demography()
   gas_pars <- example_gas_parameters(4)
   gas_pars$prev_A <- c(0.05, 0.1, 0.15, 0.2)
-  gas_pars$prev_R <- c(0.1, 0.2, 0.3, 0.4)
-  gas_pars$beta <- 0.02
+  gas_pars$beta <- 0.01
   ## (the adjustment of carriage for the season is tested separately)
   gas_pars$prev_A_mean <- FALSE
   pars1 <- model_parameters(gas_pars, demographic_pars = dem_pars)
 
   ## one class: the starting position of the model without classes
   n_a <- round(dem_pars$N0 * gas_pars$prev_A)
-  n_r <- round((dem_pars$N0 - n_a) * gas_pars$prev_R)
   expect_equal(pars1$A0, array(n_a, c(4, 1, 1)))
-  expect_equal(pars1$R0, array(n_r, c(4, 1, 1)))
-  expect_equal(pars1$U0, array(dem_pars$N0 - n_a - n_r, c(4, 1)))
+  expect_equal(pars1$U0, array(dem_pars$N0 - n_a, c(4, 1)))
   for (nm in c("E0", "S0", "P0", "F0")) {
     k <- pars1[[sub("0", "", paste0("k_", nm))]]
     expect_equal(pars1[[nm]], array(0, c(4, 1, k)))
@@ -1020,20 +969,17 @@ test_that("initial_parameters divides people between the classes", {
   expect_equal(dim(pars3$U0), c(4, 3))
   expect_equal(dim(pars3$A0), c(4, 3, pars3$k_A))
   expect_equal(dim(pars3$S0), c(4, 3, pars3$k_S))
-  expect_equal(dim(pars3$R0), c(4, 3, pars3$k_R))
-  for (nm in c("U0", "A0", "E0", "S0", "P0", "F0", "R0")) {
+  for (nm in c("U0", "A0", "E0", "S0", "P0", "F0")) {
     expect_true(all(pars3[[nm]] >= 0))
     expect_true(all(pars3[[nm]] == round(pars3[[nm]])))
   }
   expect_equal(rowSums(pars3$U0), rowSums(pars1$U0))
   expect_equal(apply(pars3$A0, c(1, 3), sum), apply(pars1$A0, c(1, 3), sum))
-  expect_equal(apply(pars3$R0, c(1, 3), sum), apply(pars1$R0, c(1, 3), sum))
   expect_true(all(pars3$E0 == 0))
   expect_true(all(pars3$F0 == 0))
   ## in the proportions asked for, to within a person
   expect_true(all(abs(pars3$U0 - rowSums(pars3$U0) * p) < 1))
   expect_true(all(abs(pars3$A0[, , 1] - n_a * p) < 1))
-  expect_true(all(abs(pars3$R0[, , 1] - n_r * p) < 1))
 
   ## and that is where the model starts
   y <- simulate_deterministic(pars3, 0:1)
@@ -1057,29 +1003,17 @@ test_that("initial_parameters checks immunity", {
   pars <- exposure_parameters(n_class = 2)
   expect_silent(initial_parameters(pars))
 
-  ## nobody can start with complete immunity that has no duration
-  pars$prev_R <- 0.1
-  expect_error(initial_parameters(pars),
-               "'prev_R' must be 0 when there is no period of complete")
-  pars$delta_R <- 10
-  expect_gt(sum(initial_parameters(pars)$R0), 0)
-  pars$delta_R <- NULL
-  expect_error(initial_parameters(pars),
-               "'prev_R' must be 0 when there is no period of complete")
-
-  ## the prevalence of complete immunity, and the number of classes, are
-  ## optional
+  ## the number of classes is optional
   pars <- exposure_parameters(n_class = 1)
-  pars$prev_R <- pars$n_class <- NULL
+  pars$n_class <- NULL
   init <- initial_parameters(pars)
   expect_equal(dim(init$U0), c(1, 1))
-  expect_true(all(init$R0 == 0))
 
   pars$n_class <- 0
   expect_error(initial_parameters(pars), "'n_class' must be greater than 0")
   pars$n_class <- 2
-  pars$prev_R <- 1.5
-  expect_error(initial_parameters(pars), "'prev_R' must be between 0 and 1")
+  pars$prev_A <- 1.5
+  expect_error(initial_parameters(pars), "prev_A' must be between 0 and 1")
 })
 
 ## ---------------------------------------------------------------------------
@@ -1112,7 +1046,6 @@ test_that("the single-group model can be fitted with exposure classes", {
   expect_equal(pars$rel_symptoms, 0.4^(0:2))
   expect_equal(pars$rel_scarlet_fever, c(1, 1, 1))
   expect_equal(dim(pars$U0), c(1, 3))
-  expect_equal(pars$delta_R, 0)
   ## fitted values reach the model unchanged
   expect_equal(unlist(pars[nms]), setNames(x, nms))
   expect_equal(packer$pack(pars), x)
@@ -1157,12 +1090,8 @@ test_that("classes with no effect do not change the likelihood", {
 })
 
 test_that("the age-structured model can be fitted with exposure classes", {
-  ## partial immunity in place of complete immunity: no duration, and no
-  ## coefficients for the initial prevalence of complete immunity by age
   gas_pars <- example_helium_parameters()
-  gas_pars[c("delta_R", "p_R", "q_F",
-             grep("prev_R$", names(gas_pars), value = TRUE))] <- NULL
-  expect_false(any(grepl("prev_R", names(gas_pars))))
+  gas_pars$q_F <- NULL
 
   nms <- c("beta", "eta_U", "eta_S", "eta_F", "b0_prev_A", "k_gp")
   fixed <- c(gas_pars[setdiff(names(gas_pars), nms)], list(n_class = 4L))
@@ -1175,23 +1104,15 @@ test_that("the age-structured model can be fitted with exposure classes", {
   expect_equal(pars$rel_susceptibility, 0.8^(0:3))
   expect_equal(pars$rel_symptoms, 0.5^(0:3))
   expect_equal(pars$rel_scarlet_fever, 0.3^(0:3))
-  expect_equal(pars$delta_R, 0)
-  expect_equal(pars$p_R, 0)
-  expect_equal(pars$prev_R, rep(0, n_group))
   expect_equal(dim(pars$U0), c(n_group, 4))
   expect_equal(dim(pars$S0), c(n_group, 4, pars$k_S))
-  expect_true(all(pars$R0 == 0))
   expect_equal(rowSums(pars$U0) + apply(pars$A0, 1, sum), pars$N0)
   expect_equal(unlist(pars[nms]), setNames(x, nms))
   expect_equal(packer$pack(pars), x)
 
-  ## the transform gives the same, and still works with complete immunity
+  ## the transform gives the same
   transform <- helium_create_transform(NULL)
   expect_mapequal(transform(c(setNames(as.list(x), nms), fixed)), pars)
-  with_r <- transform(c(example_helium_parameters(), list(n_class = 2)))
-  expect_true(all(with_r$prev_R > 0))
-  expect_true(all(apply(with_r$R0, 1, sum) > 0))
-  expect_equal(dim(with_r$R0), c(n_group, 2, with_r$k_R))
 
   data <- example_helium_data()
   filter <- helium_filter(data, 3, seed = 1L)
@@ -1208,10 +1129,6 @@ test_that("the age-structured model can be fitted with exposure classes", {
       dust2::dust_likelihood_run(unfilter, packer$unpack(x2)), ll_det)))
   }
 
-  ## the model has nobody with complete immunity
-  y <- model_simulate(pars, c(0, 7, 14), n_particles = 2, seed = 1L)
-  expect_true(all(y[grep("^prev_R", rownames(y)), , ] == 0))
-  expect_true(all(y[grep("^R[0-9]", rownames(y)), , ] == 0))
   ## the states saved when fitting are still there
   expect_true(all(helium_saved_states() %in%
                     names(dust2::dust_unpack_index(

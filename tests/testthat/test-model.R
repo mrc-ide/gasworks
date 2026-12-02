@@ -28,7 +28,7 @@ test_that("deterministic model is close to mean of stochastic model", {
   y <- model_simulate(pars, times, n_particles = 200, seed = 1L, n_threads = 2)
 
   expect_identical(model_simulate(pars, times, deterministic = TRUE), y_det)
-  nms <- c("U", "A", "R", "N", "infections_inc", "gas_pharyngitis_inc",
+  nms <- c("U", "A", "N", "infections_inc", "gas_pharyngitis_inc",
            "igas_inc")
   expect_equal(apply(y[nms, , ], c(1, 3), mean), y_det[nms, 1, ],
                tolerance = 0.01)
@@ -46,7 +46,6 @@ test_that("there are no infections when beta is 0", {
   expect_true(all(y["P", , ] == 0))
   expect_true(all(y["F1", , ] == 0))
   expect_true(all(y["F2", , ] == 0))
-  expect_true(all(y["R", , ] > 0))
   expect_true(all(y["igas_inc", , ] == 0))
 
   expect_equal(colSums(y[model_compartments(), , ]), y["N", , ])
@@ -65,10 +64,8 @@ test_that("there are no infections when theta_A is 0", {
   expect_true(all(y["P", , ] == 0))
   expect_true(all(y["F1", , ] == 0))
   expect_true(all(y["F2", , ] == 0))
-  expect_true(all(y["R", , ] > 0))
   expect_true(all(y["igas_inc", , ] == 0))
   expect_true(all(y["prev_A", , ] > 0))
-  expect_true(all(y["prev_R", , ] > 0))
 
   expect_equal(colSums(y[model_compartments(), , ]), y["N", , ])
   expect_true(all(y >= 0))
@@ -85,10 +82,8 @@ test_that("there are no infections when A0 = 0", {
   expect_true(all(y["P", , ] == 0))
   expect_true(all(y["F1", , ] == 0))
   expect_true(all(y["F2", , ] == 0))
-  expect_true(all(y["R", , ] > 0))
   expect_true(all(y["igas_inc", , ] == 0))
   expect_true(all(y["prev_A", , ] == 0))
-  expect_true(all(y["prev_R", , ] > 0))
 
   expect_equal(colSums(y[model_compartments(), , ]), y["N", , ])
   expect_true(all(y >= 0))
@@ -106,7 +101,6 @@ test_that("there are no symptomatic infections when p_S = 0", {
   expect_true(all(y["P", , ] == 0))
   expect_true(all(y["F1", , ] == 0))
   expect_true(all(y["F2", , ] == 0))
-  expect_true(all(y["R", , ] > 0))
   expect_true(all(y["igas_inc", , ] > 0))
 
   expect_equal(colSums(y[model_compartments(), , ]), y["N", , ])
@@ -126,7 +120,6 @@ test_that("there are no asymptomatic infections when p_S = 1", {
   expect_true(all(y["P", , ] > 0))
   expect_true(all(y["F1", , ] > 0))
   expect_true(all(y["F2", , ] > 0))
-  expect_true(all(y["R", , ] > 0))
   expect_true(all(y["igas_inc", , ] > 0))
 
   expect_equal(colSums(y[model_compartments(), , ]), y["N", , ])
@@ -144,7 +137,6 @@ test_that("there is no iGAS when p_I = 0", {
   expect_true(all(y["P", , ] > 0))
   expect_true(all(y["F1", , ] > 0))
   expect_true(all(y["F2", , ] > 0))
-  expect_true(all(y["R", , ] > 0))
   expect_true(all(y["igas_inc", , ] == 0))
 
   expect_equal(colSums(y[model_compartments(), , ]), y["N", , ])
@@ -162,7 +154,6 @@ test_that("there is no scarlet fever when p_F = 0", {
   expect_true(all(y["P", , ] == 0))
   expect_true(all(y["F1", , ] == 0))
   expect_true(all(y["F2", , ] == 0))
-  expect_true(all(y["R", , ] > 0))
   expect_true(all(y["igas_inc", , ] > 0))
   expect_true(all(y["scarlet_fever_inc", , ] == 0))
   expect_true(all(y["daily_gas_pharyngitis_rate", , ] > 0))
@@ -182,7 +173,6 @@ test_that("there is no pharyngitis when p_F = 1", {
   expect_true(all(y["P", , ] > 0))
   expect_true(all(y["F1", , ] > 0))
   expect_true(all(y["F2", , ] > 0))
-  expect_true(all(y["R", , ] > 0))
   expect_true(all(y["igas_inc", , ] > 0))
   expect_true(all(y["scarlet_fever_inc", , ] > 0))
   expect_true(all(y["daily_gas_pharyngitis_rate", , ] == 0))
@@ -190,30 +180,6 @@ test_that("there is no pharyngitis when p_F = 1", {
   expect_equal(colSums(y[model_compartments(), , ]), y["N", , ])
   expect_true(all(y >= 0))
 })
-
-test_that("there is no immunity when p_S = 0 and p_R = 0", {
-  pars <- example_parameters()
-  pars$p_S <- 0
-  pars$p_R <- 0
-  pars$R0[] <- 0
-  y <- model_simulate(pars, 7, n_particles = 5, seed = 1L)
-
-  expect_true(all(y["A", , ] > 0))
-  expect_true(all(y["S1", , ] == 0))
-  expect_true(all(y["S2", , ] == 0))
-  expect_true(all(y["P", , ] == 0))
-  expect_true(all(y["F1", , ] == 0))
-  expect_true(all(y["F2", , ] == 0))
-  expect_true(all(y["R", , ] == 0))
-  expect_true(all(y["igas_inc", , ] > 0))
-  expect_true(all(y["scarlet_fever_inc", , ] == 0))
-  expect_true(all(y["gas_pharyngitis_inc", , ] == 0))
-  expect_true(all(y["daily_gas_pharyngitis_rate", , ] == 0))
-
-  expect_equal(colSums(y[model_compartments(), , ]), y["N", , ])
-  expect_true(all(y >= 0))
-})
-
 
 test_that("the transmission rate is calculated correctly", {
   pars <- example_parameters()
@@ -320,8 +286,6 @@ test_that("rates are calculated correctly when n_group == 17", {
   expect_equal(colSums(y[grep("^S", nms), , 2]), y["gas_pharyngitis_inc", , 2])
   expect_equivalent(pars$prev_A,
                y[grep("^prev_A", nms), 1, 1], tolerance = 1e-6)
-  expect_equivalent((1 - pars$prev_A) * pars$prev_R,
-                    y[grep("^prev_R", nms), 1, 1], tolerance = 1e-6)
 
   expect_true(all(y["births_inc", , ] == 0))
   expect_true(all(y["net_leavers_inc", , ] == 0))
@@ -503,7 +467,6 @@ test_that("aging does not affect model dynamics", {
   # check larger compartments are within 1% (others too stochastic)
   expect_true(absdiff("U") < 0.01)
   expect_true(absdiff("A") < 0.01)
-  expect_true(absdiff("R") < 0.01)
   expect_true(absdiff("infections_inc") < 0.01)
   expect_true(absdiff("gas_pharyngitis_inc") < 0.01)
 
@@ -540,7 +503,6 @@ test_that("can vary erlang compartments", {
   pars$k_E <- 3
   pars$k_F <- 4
   pars$k_P <- 5
-  pars$k_R <- 6
   pars$k_S <- 7
   init_pars <- initial_parameters(pars)
   pars[names(init_pars)] <- init_pars
@@ -552,7 +514,6 @@ test_that("can vary erlang compartments", {
   expect_equal(length(grep("^E", rownames(y))), pars$k_E)
   expect_equal(length(grep("^P", rownames(y))), pars$k_P)
   expect_equal(length(grep("^F", rownames(y))), pars$k_F)
-  expect_equal(length(grep("^R", rownames(y))), pars$k_R)
 
   # check that states sum to N
   expect_true(all(y["N", , ] == pars$N0))
