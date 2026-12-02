@@ -423,3 +423,47 @@ test_that("the curve for invasive disease by age can be fitted", {
   dust2::dust_system_set_state_initial(sys)
   expect_silent(dust2::dust_system_run_to_time(sys, 14))
 })
+
+
+test_that("the curve can have a risk of adult life", {
+  age <- c(0.5, 3, 12, 20, 30, 60, 85)
+  ## none by default
+  expect_equal(igas_age_curve(age, 13, 0.5, 0.05, adult = 0),
+               igas_age_curve(age, 13, 0.5, 0.05))
+  g <- function(a) {
+    45 * exp(-0.4 * a) + 4 / (1 + exp(-(a - 15) / 2)) + exp(0.08 * (a - 30))
+  }
+  expect_equal(igas_age_curve(age, 45, 0.4, 0.08, adult = 4), g(age) / g(30))
+  expect_equal(igas_age_curve(30, 45, 0.4, 0.08, adult = 4), 1)
+  g <- function(a) {
+    4 / (1 + exp(-(a - 18) / 3)) + exp(0.08 * (a - 40))
+  }
+  expect_equal(igas_age_curve(age, 0, 0.4, 0.08, adult = 4, onset = 18,
+                              width = 3, reference = 40),
+               g(age) / g(40))
+  ## with a large risk of adult life the curve changes little from 25 to 45
+  x <- igas_age_curve(c(25, 45), 0, 0.4, 0.08, adult = 100)
+  expect_equal(x[[2]] / x[[1]], 1, tolerance = 0.05)
+  expect_gt(diff(igas_age_curve(c(25, 45), 0, 0.4, 0.08)), 1)
+  expect_error(igas_age_curve(age, 13, 0.5, 0.05, adult = -1))
+  expect_error(igas_age_curve(age, 13, 0.5, 0.05, adult = 1, width = 0))
+})
+
+
+test_that("the age-structured model can use the risk of adult life", {
+  curve <- list(igas_age_infant = 45, igas_age_decline = 0.4,
+                igas_age_rise = 0.08)
+  with_adult <- c(curve, list(igas_age_adult = 4))
+  x <- helium_rel_igas(with_adult)
+  groups <- helium_age_groups()
+  expect_length(x, groups$n_group)
+  f <- function(age) igas_age_curve(age, 45, 0.4, 0.08, adult = 4)
+  expect_equal(x[[1]], f(0.5))
+  expect_equal(x[[2]], mean(f(1:4 + 0.5)))
+  expect_false(isTRUE(all.equal(x, helium_rel_igas(curve))))
+  expect_equal(helium_rel_igas(c(curve, list(igas_age_adult = 0))),
+               helium_rel_igas(curve))
+  expect_error(helium_rel_igas(list(igas_age_adult = 4)), "needs all of")
+  expect_error(helium_rel_igas(c(with_adult, list(rel_igas_00 = 2))),
+               "not both")
+})

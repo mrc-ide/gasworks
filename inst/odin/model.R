@@ -24,6 +24,10 @@ rel_susceptibility <- parameter()
 rel_symptoms <- parameter()
 rel_scarlet_fever <- parameter()
 dim(rel_susceptibility, rel_symptoms, rel_scarlet_fever) <- n_class
+## The probability that a symptomatic infection becomes scarlet fever can
+## also differ by age group
+rel_scarlet_fever_age <- parameter()
+dim(rel_scarlet_fever_age) <- n_group
 
 ## Daily time-varying inputs; values are held at their last entry after the
 ## end of the series, and at their first before time zero (the model can be
@@ -319,7 +323,8 @@ n_I[] <- Binomial(N[i] + dem_N[i], 1 - exp(-r_I[i] * dt_week))
 ## becomes scarlet fever, depend on the exposure class.
 n_UE[, ] <- Binomial(n_U[i, j], p_S * rel_symptoms[j])
 n_UA[, ] <- n_U[i, j] - n_UE[i, j]
-n_EP[, ] <- Binomial(n_E[i, j, k_E], p_F * rel_scarlet_fever[j])
+n_EP[, ] <- Binomial(n_E[i, j, k_E],
+                     p_F * rel_scarlet_fever[j] * rel_scarlet_fever_age[i])
 n_ES[, ] <- n_E[i, j, k_E] - n_EP[i, j]
 n_PF[, ] <- n_P[i, j, k_P]
 

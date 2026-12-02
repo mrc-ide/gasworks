@@ -8,6 +8,7 @@
 // [[dust2::parameter(rel_susceptibility, type = "real_type", rank = 1, required = TRUE, constant = FALSE)]]
 // [[dust2::parameter(rel_symptoms, type = "real_type", rank = 1, required = TRUE, constant = FALSE)]]
 // [[dust2::parameter(rel_scarlet_fever, type = "real_type", rank = 1, required = TRUE, constant = FALSE)]]
+// [[dust2::parameter(rel_scarlet_fever_age, type = "real_type", rank = 1, required = TRUE, constant = FALSE)]]
 // [[dust2::parameter(ukhsa_band, type = "real_type", rank = 2, required = TRUE, constant = FALSE)]]
 // [[dust2::parameter(U0, type = "real_type", rank = 2, required = TRUE, constant = FALSE)]]
 // [[dust2::parameter(A0, type = "real_type", rank = 3, required = TRUE, constant = FALSE)]]
@@ -75,6 +76,7 @@ public:
     } odin;
     struct dim_type {
       dust2::array::dimensions<1> rel_susceptibility;
+      dust2::array::dimensions<1> rel_scarlet_fever_age;
       dust2::array::dimensions<2> ukhsa_band;
       dust2::array::dimensions<1> band_w;
       dust2::array::dimensions<1> alpha;
@@ -178,6 +180,7 @@ public:
     std::vector<real_type> rel_susceptibility;
     std::vector<real_type> rel_symptoms;
     std::vector<real_type> rel_scarlet_fever;
+    std::vector<real_type> rel_scarlet_fever_age;
     std::vector<real_type> ukhsa_band;
     std::vector<real_type> r_A;
     std::vector<real_type> r_E;
@@ -363,6 +366,7 @@ public:
     const real_type rho_share = dust2::r::read_real(parameters, "rho_share", static_cast<real_type>(0.01));
     const real_type rho_igas_age = dust2::r::read_real(parameters, "rho_igas_age", static_cast<real_type>(0.01));
     dim.rel_susceptibility.set({static_cast<size_t>(n_class)});
+    dim.rel_scarlet_fever_age.set({static_cast<size_t>(n_group)});
     dim.ukhsa_band.set({static_cast<size_t>(7), static_cast<size_t>(n_group)});
     std::vector<real_type> alpha(dim.alpha.size);
     dust2::r::read_real_array(parameters, dim.alpha, alpha.data(), "alpha", true);
@@ -435,6 +439,8 @@ public:
     dust2::r::read_real_array(parameters, dim.rel_susceptibility, rel_symptoms.data(), "rel_symptoms", true);
     std::vector<real_type> rel_scarlet_fever(dim.rel_susceptibility.size);
     dust2::r::read_real_array(parameters, dim.rel_susceptibility, rel_scarlet_fever.data(), "rel_scarlet_fever", true);
+    std::vector<real_type> rel_scarlet_fever_age(dim.rel_scarlet_fever_age.size);
+    dust2::r::read_real_array(parameters, dim.rel_scarlet_fever_age, rel_scarlet_fever_age.data(), "rel_scarlet_fever_age", true);
     std::vector<real_type> ukhsa_band(dim.ukhsa_band.size);
     dust2::r::read_real_array(parameters, dim.ukhsa_band, ukhsa_band.data(), "ukhsa_band", true);
     std::vector<real_type> r_A(dim.r_A.size);
@@ -558,7 +564,7 @@ public:
       {"igas_age_share", std::vector<size_t>(dim.igas_age_share.dim.begin(), dim.igas_age_share.dim.end())}
     };
     odin.packing.state.copy_offset(odin.offset.state.begin());
-    return shared_state{odin, dim, n_group, n_class, beta, sigma, t0, t_s, p_S, p_I, p_F, p_T, delta_A, delta_E, delta_S, delta_P, delta_F, k_A, k_E, k_S, k_P, k_F, theta_A, kappa_school, n_study, n_igas_age, igas_age_n_day, exp_noise, k_gp, k_hpr, k_gp_sf, gp_sf_background, rho_share, rho_igas_age, alpha, omega, q_F, school_open, share_window, rel_susceptibility, rel_symptoms, rel_scarlet_fever, ukhsa_band, r_A, r_E, r_S, r_P, r_F, U0, A0, E0, S0, P0, F0, gamma, r_age, phi_S, gamma_school, study_weight, all_cause_rate, rel_igas, igas_age_group, igas_age_window, N0_class, N0_group};
+    return shared_state{odin, dim, n_group, n_class, beta, sigma, t0, t_s, p_S, p_I, p_F, p_T, delta_A, delta_E, delta_S, delta_P, delta_F, k_A, k_E, k_S, k_P, k_F, theta_A, kappa_school, n_study, n_igas_age, igas_age_n_day, exp_noise, k_gp, k_hpr, k_gp_sf, gp_sf_background, rho_share, rho_igas_age, alpha, omega, q_F, school_open, share_window, rel_susceptibility, rel_symptoms, rel_scarlet_fever, rel_scarlet_fever_age, ukhsa_band, r_A, r_E, r_S, r_P, r_F, U0, A0, E0, S0, P0, F0, gamma, r_age, phi_S, gamma_school, study_weight, all_cause_rate, rel_igas, igas_age_group, igas_age_window, N0_class, N0_group};
   }
   static internal_state build_internal(const shared_state& shared) {
     std::vector<real_type> omega_t(shared.dim.omega_t.size);
@@ -714,6 +720,7 @@ public:
     dust2::r::read_real_array(parameters, shared.dim.rel_susceptibility, shared.rel_susceptibility.data(), "rel_susceptibility", false);
     dust2::r::read_real_array(parameters, shared.dim.rel_susceptibility, shared.rel_symptoms.data(), "rel_symptoms", false);
     dust2::r::read_real_array(parameters, shared.dim.rel_susceptibility, shared.rel_scarlet_fever.data(), "rel_scarlet_fever", false);
+    dust2::r::read_real_array(parameters, shared.dim.rel_scarlet_fever_age, shared.rel_scarlet_fever_age.data(), "rel_scarlet_fever_age", false);
     dust2::r::read_real_array(parameters, shared.dim.ukhsa_band, shared.ukhsa_band.data(), "ukhsa_band", false);
     for (size_t i = 1; i <= shared.dim.r_A.size; ++i) {
       shared.r_A[i - 1] = shared.k_A / shared.delta_A;
@@ -1120,7 +1127,7 @@ public:
     }
     for (size_t i = 1; i <= shared.dim.n_UE.dim[0]; ++i) {
       for (size_t j = 1; j <= shared.dim.n_UE.dim[1]; ++j) {
-        internal.n_EP[i - 1 + (j - 1) * shared.dim.n_UE.mult[1]] = monty::random::binomial<real_type>(rng_state, internal.n_E[i - 1 + (j - 1) * shared.dim.n_E.mult[1] + (shared.k_E - 1) * shared.dim.n_E.mult[2]], shared.p_F * shared.rel_scarlet_fever[j - 1]);
+        internal.n_EP[i - 1 + (j - 1) * shared.dim.n_UE.mult[1]] = monty::random::binomial<real_type>(rng_state, internal.n_E[i - 1 + (j - 1) * shared.dim.n_E.mult[1] + (shared.k_E - 1) * shared.dim.n_E.mult[2]], shared.p_F * shared.rel_scarlet_fever[j - 1] * shared.rel_scarlet_fever_age[i - 1]);
       }
     }
     for (size_t i = 1; i <= shared.dim.n_UE.dim[0]; ++i) {

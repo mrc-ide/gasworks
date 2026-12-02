@@ -5,7 +5,10 @@
 
 # gasworks 0.9.0
 
-* The risk of invasive disease on exposure can follow a curve by age with three parameters, in place of a risk for each of the eight bands of age: the fitted parameters `igas_age_infant`, `igas_age_decline` and `igas_age_rise` (see `helium_create_transform()`) are those of the new function `igas_age_curve()`, the sum of a risk that falls exponentially from birth and one that rises exponentially with age, relative to the risk at the age of 30. The relative risk of an age group is the mean of the curve over its years of age. The parameters `rel_igas_<band>` remain as the alternative; the two cannot be given together.
+* The risk of invasive disease on exposure can follow a curve by age with three or four parameters, in place of a risk for each of the eight bands of age: the fitted parameters `igas_age_infant`, `igas_age_decline` and `igas_age_rise` (see `helium_create_transform()`) are those of the new function `igas_age_curve()`, the sum of a risk that falls exponentially from birth and one that rises exponentially with age, relative to the risk at the age of 30. A fourth parameter, `igas_age_adult`, is optional: a risk that is reached in adult life (half of it by the age of 15) and then does not change with age, which lets the curve rise in adolescence, change little in early adult life and rise again in old age. The relative risk of an age group is the mean of the curve over its years of age. The parameters `rel_igas_<band>` remain as the alternative; the two cannot be given together.
+# gasworks 0.8.1
+
+* The probability that a symptomatic infection becomes scarlet fever can differ by age group, through the new model parameter `rel_scarlet_fever_age` (by default one at every age). In the age-structured model it is set with fitted parameters `rel_scarlet_fever_<band>` for the UKHSA bands of age, for example `rel_scarlet_fever_00` for infants, in whom scarlet fever is uncommon.
 
 # gasworks 0.8.0
 

@@ -313,6 +313,14 @@ helium_get_spline_coefficients <- function(name, pars, prefix = "b") {
 ##' `igas_age_infant`, `igas_age_decline` and `igas_age_rise`, the
 ##' parameters of [igas_age_curve()], which then gives the risk in every
 ##' age group relative to `p_I` (the risk at the age of 30).
+##'
+##' They can also include `rel_scarlet_fever_<band>` for the UKHSA bands of
+##' age (`00`, `01_04`, `05_14`, `15_44`, `45_64`, `65_74` and `75`): the
+##' probability that a symptomatic infection becomes scarlet fever in that
+##' band, relative to `p_F` (and in addition to the effect of the exposure
+##' class). A band with no such parameter has a relative probability of
+##' one. Scarlet fever is uncommon in infants, who have had few infections
+##' and so, by exposure alone, would have the most.
 ##' @inheritParams hydrogen_create_transform
 ##' @return A function that converts a list of fitted parameters into the
 ##' list of parameters required by the [model]
@@ -339,6 +347,9 @@ helium_create_transform <- function(demographic_pars) {
     ## the risk of invasive disease on exposure, where it differs by age
     pars$rel_igas <- helium_rel_igas(pars)
 
+    ## the probability of scarlet fever, where it differs by age
+    pars$rel_scarlet_fever_age <- helium_rel_scarlet_fever(pars)
+
     ## time-varying rate of reporting SF
     pars$q_F <- reporting_probability(pars$q_F_2014, pars$q_F_2020)
 
@@ -356,4 +367,28 @@ helium_create_transform <- function(demographic_pars) {
 ##' @export
 helium_packer <- function(names, demographic_pars, fixed = NULL) {
   create_packer(names, helium_create_transform(demographic_pars), fixed)
+}
+
+## The probability of scarlet fever relative to p_F by age group of the
+## model, from the parameters rel_scarlet_fever_<band>; NULL if there are
+## none
+helium_rel_scarlet_fever <- function(pars) {
+  groups <- helium_age_groups()
+  bands <- groups$idx_ukhsa
+  nms <- paste0("rel_scarlet_fever_", names(bands))
+  unknown <- setdiff(grep("^rel_scarlet_fever_", names(pars), value = TRUE),
+                     c(nms, "rel_scarlet_fever_age"))
+  if (length(unknown) > 0) {
+    stop(sprintf("unknown parameter %s: the bands of age are %s",
+                 paste(sprintf("'%s'", unknown), collapse = ", "),
+                 paste(names(bands), collapse = ", ")))
+  }
+  if (!any(nms %in% names(pars))) {
+    return(pars$rel_scarlet_fever_age)
+  }
+  ret <- rep(1, groups$n_group)
+  for (i in which(nms %in% names(pars))) {
+    ret[bands[[i]]] <- pars[[nms[[i]]]]
+  }
+  ret
 }
