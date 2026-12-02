@@ -44,6 +44,19 @@ by \code{eta_F}, up to \code{n_class - 1} infections. The effect of each class
 can instead be given directly, as vectors \code{rel_susceptibility},
 \code{rel_symptoms} and \code{rel_scarlet_fever}.
 The default, one class, has no partial immunity.
+
+The probability of scarlet fever can also differ by age group: it is
+multiplied by \code{rel_scarlet_fever_age} (a value for each age group),
+if that is given.
+
+The model itself takes the probability that an infection is
+symptomatic and the probability that a symptomatic infection
+becomes scarlet fever as matrices with a row for each age group and
+a column for each exposure class, \code{p_symptoms} and
+\code{p_scarlet_fever}. These are made here from \code{p_S} and \code{p_F}, which
+are the probabilities for people who have never been infected, and
+the effects above (which are not returned). Either matrix can
+instead be given, and is then used as it is.
 \item A period of complete immunity (lasting \code{delta_R} days on average)
 that follows every symptomatic infection, and a proportion \code{p_R} of
 asymptomatic infections. The default, a duration of zero, has none.

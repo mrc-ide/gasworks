@@ -8,9 +8,6 @@
 // [[dust2::parameter(n_group, type = "int", rank = 0, required = FALSE, constant = TRUE)]]
 // [[dust2::parameter(n_class, type = "int", rank = 0, required = FALSE, constant = TRUE)]]
 // [[dust2::parameter(rel_susceptibility, type = "real_type", rank = 1, required = TRUE, constant = FALSE)]]
-// [[dust2::parameter(rel_symptoms, type = "real_type", rank = 1, required = TRUE, constant = FALSE)]]
-// [[dust2::parameter(rel_scarlet_fever, type = "real_type", rank = 1, required = TRUE, constant = FALSE)]]
-// [[dust2::parameter(rel_scarlet_fever_age, type = "real_type", rank = 1, required = TRUE, constant = FALSE)]]
 // [[dust2::parameter(ukhsa_band, type = "real_type", rank = 2, required = TRUE, constant = FALSE)]]
 // [[dust2::parameter(U0, type = "real_type", rank = 2, required = TRUE, constant = FALSE)]]
 // [[dust2::parameter(A0, type = "real_type", rank = 3, required = TRUE, constant = FALSE)]]
@@ -24,10 +21,10 @@
 // [[dust2::parameter(sigma, type = "real_type", rank = 0, required = TRUE, constant = FALSE)]]
 // [[dust2::parameter(t0, type = "real_type", rank = 0, required = FALSE, constant = FALSE)]]
 // [[dust2::parameter(t_s, type = "real_type", rank = 0, required = TRUE, constant = FALSE)]]
-// [[dust2::parameter(p_S, type = "real_type", rank = 0, required = TRUE, constant = FALSE)]]
+// [[dust2::parameter(p_symptoms, type = "real_type", rank = 2, required = TRUE, constant = FALSE)]]
+// [[dust2::parameter(p_scarlet_fever, type = "real_type", rank = 2, required = TRUE, constant = FALSE)]]
 // [[dust2::parameter(p_R, type = "real_type", rank = 0, required = TRUE, constant = FALSE)]]
 // [[dust2::parameter(p_I, type = "real_type", rank = 0, required = TRUE, constant = FALSE)]]
-// [[dust2::parameter(p_F, type = "real_type", rank = 0, required = TRUE, constant = FALSE)]]
 // [[dust2::parameter(p_T, type = "real_type", rank = 0, required = TRUE, constant = FALSE)]]
 // [[dust2::parameter(delta_A, type = "real_type", rank = 0, required = TRUE, constant = FALSE)]]
 // [[dust2::parameter(delta_E, type = "real_type", rank = 0, required = TRUE, constant = FALSE)]]
@@ -82,9 +79,8 @@ public:
     } odin;
     struct dim_type {
       dust2::array::dimensions<1> rel_susceptibility;
-      dust2::array::dimensions<1> rel_scarlet_fever_age;
       dust2::array::dimensions<2> ukhsa_band;
-      dust2::array::dimensions<1> band_w;
+      dust2::array::dimensions<2> p_symptoms;
       dust2::array::dimensions<1> alpha;
       dust2::array::dimensions<2> omega;
       dust2::array::dimensions<1> q_F;
@@ -155,10 +151,8 @@ public:
     real_type sigma;
     real_type t0;
     real_type t_s;
-    real_type p_S;
     real_type p_R;
     real_type p_I;
-    real_type p_F;
     real_type p_T;
     real_type delta_A;
     real_type delta_E;
@@ -191,9 +185,6 @@ public:
     std::vector<real_type> school_open;
     std::vector<real_type> share_window;
     std::vector<real_type> rel_susceptibility;
-    std::vector<real_type> rel_symptoms;
-    std::vector<real_type> rel_scarlet_fever;
-    std::vector<real_type> rel_scarlet_fever_age;
     std::vector<real_type> ukhsa_band;
     std::vector<real_type> r_A;
     std::vector<real_type> r_E;
@@ -208,6 +199,8 @@ public:
     std::vector<real_type> F0;
     std::vector<real_type> R0;
     std::vector<real_type> gamma;
+    std::vector<real_type> p_symptoms;
+    std::vector<real_type> p_scarlet_fever;
     std::vector<real_type> r_age;
     std::vector<real_type> phi_S;
     std::vector<real_type> gamma_school;
@@ -222,9 +215,9 @@ public:
   struct internal_state {
     std::vector<real_type> omega_t;
     std::vector<real_type> w;
-    std::vector<real_type> band_w_part;
+    std::vector<real_type> band_w;
     std::vector<real_type> weighted_phi_S;
-    std::vector<real_type> band_n_part;
+    std::vector<real_type> band_n;
     std::vector<real_type> new_cum_person_days;
     std::vector<real_type> gamma_t;
     std::vector<real_type> n_xU;
@@ -243,9 +236,7 @@ public:
     std::vector<real_type> n_Fi;
     std::vector<real_type> n_Ri;
     std::vector<real_type> n_Nx;
-    std::vector<real_type> band_w;
-    std::vector<real_type> band_phi_part;
-    std::vector<real_type> band_n;
+    std::vector<real_type> band_phi;
     std::vector<real_type> study_all_part;
     std::vector<real_type> dem_U;
     std::vector<real_type> dem_A;
@@ -255,7 +246,6 @@ public:
     std::vector<real_type> dem_F;
     std::vector<real_type> dem_R;
     std::vector<real_type> dem_N;
-    std::vector<real_type> band_phi;
     std::vector<real_type> study_all;
     std::vector<real_type> n_A;
     std::vector<real_type> n_E;
@@ -278,18 +268,16 @@ public:
     std::vector<real_type> gas_P;
     std::vector<real_type> gas_F;
     std::vector<real_type> new_gas_pharyngitis_inc_by_group;
-    std::vector<real_type> band_sf_part;
+    std::vector<real_type> band_sf;
     std::vector<real_type> new_cum_gas_pharyngitis;
     std::vector<real_type> foi;
     std::vector<real_type> n_return;
     std::vector<real_type> gas_S;
     std::vector<real_type> gas_R;
-    std::vector<real_type> band_pharyngitis_part;
-    std::vector<real_type> band_sf;
+    std::vector<real_type> band_pharyngitis;
     std::vector<real_type> study_gas_part;
     std::vector<real_type> r_U;
     std::vector<real_type> r_I;
-    std::vector<real_type> band_pharyngitis;
     std::vector<real_type> study_gas;
     std::vector<real_type> n_U;
     std::vector<real_type> n_I;
@@ -351,15 +339,12 @@ public:
     shared_state::dim_type dim;
     const int n_group = dust2::r::read_int(parameters, "n_group", 1);
     const int n_class = dust2::r::read_int(parameters, "n_class", 1);
-    dim.band_w.set({static_cast<size_t>(7)});
     const real_type beta = dust2::r::read_real(parameters, "beta");
     const real_type sigma = dust2::r::read_real(parameters, "sigma");
     const real_type t0 = dust2::r::read_real(parameters, "t0", 0);
     const real_type t_s = dust2::r::read_real(parameters, "t_s");
-    const real_type p_S = dust2::r::read_real(parameters, "p_S");
     const real_type p_R = dust2::r::read_real(parameters, "p_R");
     const real_type p_I = dust2::r::read_real(parameters, "p_I");
-    const real_type p_F = dust2::r::read_real(parameters, "p_F");
     const real_type p_T = dust2::r::read_real(parameters, "p_T");
     const real_type delta_A = dust2::r::read_real(parameters, "delta_A");
     const real_type delta_E = dust2::r::read_real(parameters, "delta_E");
@@ -391,9 +376,9 @@ public:
     const real_type rho_share = dust2::r::read_real(parameters, "rho_share", static_cast<real_type>(0.01));
     const real_type rho_igas_age = dust2::r::read_real(parameters, "rho_igas_age", static_cast<real_type>(0.01));
     dim.rel_susceptibility.set({static_cast<size_t>(n_class)});
-    dim.rel_scarlet_fever_age.set({static_cast<size_t>(n_group)});
     dim.ukhsa_band.set({static_cast<size_t>(7), static_cast<size_t>(n_group)});
     const real_type use_R = (delta_R > 0 ? 1 : 0);
+    dim.p_symptoms.set({static_cast<size_t>(n_group), static_cast<size_t>(n_class)});
     std::vector<real_type> alpha(dim.alpha.size);
     dust2::r::read_real_array(parameters, dim.alpha, alpha.data(), "alpha", true);
     std::vector<real_type> omega(dim.omega.size);
@@ -464,12 +449,6 @@ public:
     dim.obs_igas_age.set({static_cast<size_t>(n_igas_age)});
     std::vector<real_type> rel_susceptibility(dim.rel_susceptibility.size);
     dust2::r::read_real_array(parameters, dim.rel_susceptibility, rel_susceptibility.data(), "rel_susceptibility", true);
-    std::vector<real_type> rel_symptoms(dim.rel_susceptibility.size);
-    dust2::r::read_real_array(parameters, dim.rel_susceptibility, rel_symptoms.data(), "rel_symptoms", true);
-    std::vector<real_type> rel_scarlet_fever(dim.rel_susceptibility.size);
-    dust2::r::read_real_array(parameters, dim.rel_susceptibility, rel_scarlet_fever.data(), "rel_scarlet_fever", true);
-    std::vector<real_type> rel_scarlet_fever_age(dim.rel_scarlet_fever_age.size);
-    dust2::r::read_real_array(parameters, dim.rel_scarlet_fever_age, rel_scarlet_fever_age.data(), "rel_scarlet_fever_age", true);
     std::vector<real_type> ukhsa_band(dim.ukhsa_band.size);
     dust2::r::read_real_array(parameters, dim.ukhsa_band, ukhsa_band.data(), "ukhsa_band", true);
     std::vector<real_type> r_A(dim.r_A.size);
@@ -508,6 +487,10 @@ public:
     dust2::r::read_real_array(parameters, dim.R, R0.data(), "R0", true);
     std::vector<real_type> gamma(dim.gamma.size);
     dust2::r::read_real_array(parameters, dim.gamma, gamma.data(), "gamma", true);
+    std::vector<real_type> p_symptoms(dim.p_symptoms.size);
+    dust2::r::read_real_array(parameters, dim.p_symptoms, p_symptoms.data(), "p_symptoms", true);
+    std::vector<real_type> p_scarlet_fever(dim.p_symptoms.size);
+    dust2::r::read_real_array(parameters, dim.p_symptoms, p_scarlet_fever.data(), "p_scarlet_fever", true);
     std::vector<real_type> r_age(dim.N.size);
     dust2::r::read_real_array(parameters, dim.N, r_age.data(), "r_age", true);
     std::vector<real_type> phi_S(dim.phi_S.size);
@@ -597,14 +580,14 @@ public:
       {"igas_age_share", std::vector<size_t>(dim.igas_age_share.dim.begin(), dim.igas_age_share.dim.end())}
     };
     odin.packing.state.copy_offset(odin.offset.state.begin());
-    return shared_state{odin, dim, n_group, n_class, beta, sigma, t0, t_s, p_S, p_R, p_I, p_F, p_T, delta_A, delta_E, delta_S, delta_P, delta_F, delta_R, k_A, k_E, k_S, k_P, k_F, k_R, theta_A, kappa_school, n_study, n_igas_age, igas_age_n_day, exp_noise, k_gp, k_hpr, k_gp_sf, gp_sf_background, rho_share, rho_igas_age, use_R, alpha, omega, q_F, school_open, share_window, rel_susceptibility, rel_symptoms, rel_scarlet_fever, rel_scarlet_fever_age, ukhsa_band, r_A, r_E, r_S, r_P, r_F, U0, A0, E0, S0, P0, F0, R0, gamma, r_age, phi_S, gamma_school, study_weight, all_cause_rate, rel_igas, igas_age_group, igas_age_window, N0_class, N0_group};
+    return shared_state{odin, dim, n_group, n_class, beta, sigma, t0, t_s, p_R, p_I, p_T, delta_A, delta_E, delta_S, delta_P, delta_F, delta_R, k_A, k_E, k_S, k_P, k_F, k_R, theta_A, kappa_school, n_study, n_igas_age, igas_age_n_day, exp_noise, k_gp, k_hpr, k_gp_sf, gp_sf_background, rho_share, rho_igas_age, use_R, alpha, omega, q_F, school_open, share_window, rel_susceptibility, ukhsa_band, r_A, r_E, r_S, r_P, r_F, U0, A0, E0, S0, P0, F0, R0, gamma, p_symptoms, p_scarlet_fever, r_age, phi_S, gamma_school, study_weight, all_cause_rate, rel_igas, igas_age_group, igas_age_window, N0_class, N0_group};
   }
   static internal_state build_internal(const shared_state& shared) {
     std::vector<real_type> omega_t(shared.dim.omega_t.size);
     std::vector<real_type> w(shared.dim.w.size);
-    std::vector<real_type> band_w_part(shared.dim.ukhsa_band.size);
+    std::vector<real_type> band_w(shared.dim.ukhsa_band.size);
     std::vector<real_type> weighted_phi_S(shared.dim.weighted_phi_S.size);
-    std::vector<real_type> band_n_part(shared.dim.ukhsa_band.size);
+    std::vector<real_type> band_n(shared.dim.ukhsa_band.size);
     std::vector<real_type> new_cum_person_days(shared.dim.cum_person_days.size);
     std::vector<real_type> gamma_t(shared.dim.gamma.size);
     std::vector<real_type> n_xU(shared.dim.n_xU.size);
@@ -623,9 +606,7 @@ public:
     std::vector<real_type> n_Fi(shared.dim.n_F.size);
     std::vector<real_type> n_Ri(shared.dim.n_R.size);
     std::vector<real_type> n_Nx(shared.dim.n_Nx.size);
-    std::vector<real_type> band_w(shared.dim.band_w.size);
-    std::vector<real_type> band_phi_part(shared.dim.ukhsa_band.size);
-    std::vector<real_type> band_n(shared.dim.band_w.size);
+    std::vector<real_type> band_phi(shared.dim.ukhsa_band.size);
     std::vector<real_type> study_all_part(shared.dim.study_gas_part.size);
     std::vector<real_type> dem_U(shared.dim.n_U.size);
     std::vector<real_type> dem_A(shared.dim.n_A.size);
@@ -635,7 +616,6 @@ public:
     std::vector<real_type> dem_F(shared.dim.n_F.size);
     std::vector<real_type> dem_R(shared.dim.n_R.size);
     std::vector<real_type> dem_N(shared.dim.dem_N.size);
-    std::vector<real_type> band_phi(shared.dim.band_w.size);
     std::vector<real_type> study_all(shared.dim.study_gas.size);
     std::vector<real_type> n_A(shared.dim.n_A.size);
     std::vector<real_type> n_E(shared.dim.n_E.size);
@@ -658,18 +638,16 @@ public:
     std::vector<real_type> gas_P(shared.dim.n_P.size);
     std::vector<real_type> gas_F(shared.dim.n_F.size);
     std::vector<real_type> new_gas_pharyngitis_inc_by_group(shared.dim.new_gas_pharyngitis_inc_by_group.size);
-    std::vector<real_type> band_sf_part(shared.dim.ukhsa_band.size);
+    std::vector<real_type> band_sf(shared.dim.ukhsa_band.size);
     std::vector<real_type> new_cum_gas_pharyngitis(shared.dim.cum_gas_pharyngitis.size);
     std::vector<real_type> foi(shared.dim.foi.size);
     std::vector<real_type> n_return(shared.dim.n_xR.size);
     std::vector<real_type> gas_S(shared.dim.n_S.size);
     std::vector<real_type> gas_R(shared.dim.n_R.size);
-    std::vector<real_type> band_pharyngitis_part(shared.dim.ukhsa_band.size);
-    std::vector<real_type> band_sf(shared.dim.band_w.size);
+    std::vector<real_type> band_pharyngitis(shared.dim.ukhsa_band.size);
     std::vector<real_type> study_gas_part(shared.dim.study_gas_part.size);
     std::vector<real_type> r_U(shared.dim.r_U.size);
     std::vector<real_type> r_I(shared.dim.r_I.size);
-    std::vector<real_type> band_pharyngitis(shared.dim.band_w.size);
     std::vector<real_type> study_gas(shared.dim.study_gas.size);
     std::vector<real_type> n_U(shared.dim.n_U.size);
     std::vector<real_type> n_I(shared.dim.n_I.size);
@@ -683,7 +661,7 @@ public:
     std::vector<real_type> gas_A(shared.dim.n_A.size);
     std::vector<real_type> study_prob(shared.dim.obs_study_positive.size);
     std::vector<real_type> igas_age_prob(shared.dim.obs_igas_age.size);
-    return internal_state{omega_t, w, band_w_part, weighted_phi_S, band_n_part, new_cum_person_days, gamma_t, n_xU, n_Ux, n_Ax, n_Ex, n_Sx, n_Px, n_Fx, n_Rx, n_Ui, n_Ai, n_Ei, n_Si, n_Pi, n_Fi, n_Ri, n_Nx, band_w, band_phi_part, band_n, study_all_part, dem_U, dem_A, dem_E, dem_S, dem_P, dem_F, dem_R, dem_N, band_phi, study_all, n_A, n_E, n_S, n_P, n_F, n_R, C, n_AR, n_EP, n_SR, n_PF, n_FR, n_RU, new_scarlet_fever_inc_by_group, lambda, n_AU, n_ES, n_xR, gas_P, gas_F, new_gas_pharyngitis_inc_by_group, band_sf_part, new_cum_gas_pharyngitis, foi, n_return, gas_S, gas_R, band_pharyngitis_part, band_sf, study_gas_part, r_U, r_I, band_pharyngitis, study_gas, n_U, n_I, new_igas_age_part, new_igas_age_total, n_UE, gas_U, new_igas_age_count, n_UA, gas_E, gas_A, study_prob, igas_age_prob};
+    return internal_state{omega_t, w, band_w, weighted_phi_S, band_n, new_cum_person_days, gamma_t, n_xU, n_Ux, n_Ax, n_Ex, n_Sx, n_Px, n_Fx, n_Rx, n_Ui, n_Ai, n_Ei, n_Si, n_Pi, n_Fi, n_Ri, n_Nx, band_phi, study_all_part, dem_U, dem_A, dem_E, dem_S, dem_P, dem_F, dem_R, dem_N, study_all, n_A, n_E, n_S, n_P, n_F, n_R, C, n_AR, n_EP, n_SR, n_PF, n_FR, n_RU, new_scarlet_fever_inc_by_group, lambda, n_AU, n_ES, n_xR, gas_P, gas_F, new_gas_pharyngitis_inc_by_group, band_sf, new_cum_gas_pharyngitis, foi, n_return, gas_S, gas_R, band_pharyngitis, study_gas_part, r_U, r_I, study_gas, n_U, n_I, new_igas_age_part, new_igas_age_total, n_UE, gas_U, new_igas_age_count, n_UA, gas_E, gas_A, study_prob, igas_age_prob};
   }
   static data_type build_data(cpp11::list data, const shared_state& shared) {
     auto obs_scarlet_fever_cases = dust2::r::read_real(data, "obs_scarlet_fever_cases", NA_REAL);
@@ -735,10 +713,8 @@ public:
     shared.sigma = dust2::r::read_real(parameters, "sigma", shared.sigma);
     shared.t0 = dust2::r::read_real(parameters, "t0", shared.t0);
     shared.t_s = dust2::r::read_real(parameters, "t_s", shared.t_s);
-    shared.p_S = dust2::r::read_real(parameters, "p_S", shared.p_S);
     shared.p_R = dust2::r::read_real(parameters, "p_R", shared.p_R);
     shared.p_I = dust2::r::read_real(parameters, "p_I", shared.p_I);
-    shared.p_F = dust2::r::read_real(parameters, "p_F", shared.p_F);
     shared.p_T = dust2::r::read_real(parameters, "p_T", shared.p_T);
     shared.delta_A = dust2::r::read_real(parameters, "delta_A", shared.delta_A);
     shared.delta_E = dust2::r::read_real(parameters, "delta_E", shared.delta_E);
@@ -762,9 +738,6 @@ public:
     dust2::r::read_real_array(parameters, shared.dim.school_open, shared.school_open.data(), "school_open", false);
     dust2::r::read_real_array(parameters, shared.dim.share_window, shared.share_window.data(), "share_window", false);
     dust2::r::read_real_array(parameters, shared.dim.rel_susceptibility, shared.rel_susceptibility.data(), "rel_susceptibility", false);
-    dust2::r::read_real_array(parameters, shared.dim.rel_susceptibility, shared.rel_symptoms.data(), "rel_symptoms", false);
-    dust2::r::read_real_array(parameters, shared.dim.rel_susceptibility, shared.rel_scarlet_fever.data(), "rel_scarlet_fever", false);
-    dust2::r::read_real_array(parameters, shared.dim.rel_scarlet_fever_age, shared.rel_scarlet_fever_age.data(), "rel_scarlet_fever_age", false);
     dust2::r::read_real_array(parameters, shared.dim.ukhsa_band, shared.ukhsa_band.data(), "ukhsa_band", false);
     for (size_t i = 1; i <= shared.dim.r_A.size; ++i) {
       shared.r_A[i - 1] = shared.k_A / shared.delta_A;
@@ -789,6 +762,8 @@ public:
     dust2::r::read_real_array(parameters, shared.dim.F, shared.F0.data(), "F0", false);
     dust2::r::read_real_array(parameters, shared.dim.R, shared.R0.data(), "R0", false);
     dust2::r::read_real_array(parameters, shared.dim.gamma, shared.gamma.data(), "gamma", false);
+    dust2::r::read_real_array(parameters, shared.dim.p_symptoms, shared.p_symptoms.data(), "p_symptoms", false);
+    dust2::r::read_real_array(parameters, shared.dim.p_symptoms, shared.p_scarlet_fever.data(), "p_scarlet_fever", false);
     dust2::r::read_real_array(parameters, shared.dim.N, shared.r_age.data(), "r_age", false);
     dust2::r::read_real_array(parameters, shared.dim.phi_S, shared.phi_S.data(), "phi_S", false);
     dust2::r::read_real_array(parameters, shared.dim.gamma, shared.gamma_school.data(), "gamma_school", false);
@@ -973,7 +948,7 @@ public:
     const real_type school_closed = 1 - shared.school_open[monty::math::max<int>(1, monty::math::min<int>(static_cast<int>(time) + 1, shared.dim.school_open.size)) - 1];
     for (size_t i = 1; i <= shared.dim.ukhsa_band.dim[0]; ++i) {
       for (size_t j = 1; j <= shared.dim.ukhsa_band.dim[1]; ++j) {
-        internal.band_w_part[i - 1 + (j - 1) * shared.dim.ukhsa_band.mult[1]] = shared.ukhsa_band[i - 1 + (j - 1) * shared.dim.ukhsa_band.mult[1]] * internal.w[j - 1];
+        internal.band_w[i - 1 + (j - 1) * shared.dim.ukhsa_band.mult[1]] = shared.ukhsa_band[i - 1 + (j - 1) * shared.dim.ukhsa_band.mult[1]] * internal.w[j - 1];
       }
     }
     for (size_t i = 1; i <= shared.dim.weighted_phi_S.size; ++i) {
@@ -981,7 +956,7 @@ public:
     }
     for (size_t i = 1; i <= shared.dim.ukhsa_band.dim[0]; ++i) {
       for (size_t j = 1; j <= shared.dim.ukhsa_band.dim[1]; ++j) {
-        internal.band_n_part[i - 1 + (j - 1) * shared.dim.ukhsa_band.mult[1]] = shared.ukhsa_band[i - 1 + (j - 1) * shared.dim.ukhsa_band.mult[1]] * N[j - 1];
+        internal.band_n[i - 1 + (j - 1) * shared.dim.ukhsa_band.mult[1]] = shared.ukhsa_band[i - 1 + (j - 1) * shared.dim.ukhsa_band.mult[1]] * N[j - 1];
       }
     }
     for (size_t i = 1; i <= shared.dim.cum_person_days.size; ++i) {
@@ -1090,16 +1065,10 @@ public:
     for (size_t i = 1; i <= shared.dim.n_Nx.size; ++i) {
       internal.n_Nx[i - 1] = dust2::array::sum<real_type>(internal.n_Ux.data(), shared.dim.n_U, {i - 1, i - 1}, {0, shared.dim.n_U.dim[1] - 1}) + dust2::array::sum<real_type>(internal.n_Ex.data(), shared.dim.n_E, {i - 1, i - 1}, {0, shared.dim.n_E.dim[1] - 1}, {0, shared.dim.n_E.dim[2] - 1}) + dust2::array::sum<real_type>(internal.n_Ax.data(), shared.dim.n_A, {i - 1, i - 1}, {0, shared.dim.n_A.dim[1] - 1}, {0, shared.dim.n_A.dim[2] - 1}) + dust2::array::sum<real_type>(internal.n_Sx.data(), shared.dim.n_S, {i - 1, i - 1}, {0, shared.dim.n_S.dim[1] - 1}, {0, shared.dim.n_S.dim[2] - 1}) + dust2::array::sum<real_type>(internal.n_Px.data(), shared.dim.n_P, {i - 1, i - 1}, {0, shared.dim.n_P.dim[1] - 1}, {0, shared.dim.n_P.dim[2] - 1}) + dust2::array::sum<real_type>(internal.n_Fx.data(), shared.dim.n_F, {i - 1, i - 1}, {0, shared.dim.n_F.dim[1] - 1}, {0, shared.dim.n_F.dim[2] - 1}) + dust2::array::sum<real_type>(internal.n_Rx.data(), shared.dim.n_R, {i - 1, i - 1}, {0, shared.dim.n_R.dim[1] - 1}, {0, shared.dim.n_R.dim[2] - 1});
     }
-    for (size_t i = 1; i <= shared.dim.band_w.size; ++i) {
-      internal.band_w[i - 1] = dust2::array::sum<real_type>(internal.band_w_part.data(), shared.dim.ukhsa_band, {i - 1, i - 1}, {0, shared.dim.ukhsa_band.dim[1] - 1});
-    }
     for (size_t i = 1; i <= shared.dim.ukhsa_band.dim[0]; ++i) {
       for (size_t j = 1; j <= shared.dim.ukhsa_band.dim[1]; ++j) {
-        internal.band_phi_part[i - 1 + (j - 1) * shared.dim.ukhsa_band.mult[1]] = shared.ukhsa_band[i - 1 + (j - 1) * shared.dim.ukhsa_band.mult[1]] * internal.weighted_phi_S[j - 1];
+        internal.band_phi[i - 1 + (j - 1) * shared.dim.ukhsa_band.mult[1]] = shared.ukhsa_band[i - 1 + (j - 1) * shared.dim.ukhsa_band.mult[1]] * internal.weighted_phi_S[j - 1];
       }
-    }
-    for (size_t i = 1; i <= shared.dim.band_w.size; ++i) {
-      internal.band_n[i - 1] = dust2::array::sum<real_type>(internal.band_n_part.data(), shared.dim.ukhsa_band, {i - 1, i - 1}, {0, shared.dim.ukhsa_band.dim[1] - 1});
     }
     for (size_t i = 1; i <= shared.dim.study_gas_part.dim[0]; ++i) {
       for (size_t j = 1; j <= shared.dim.study_gas_part.dim[1]; ++j) {
@@ -1155,9 +1124,6 @@ public:
     }
     for (size_t i = 1; i <= shared.dim.dem_N.size; ++i) {
       internal.dem_N[i - 1] = dust2::array::sum<real_type>(internal.dem_U.data(), shared.dim.n_U, {i - 1, i - 1}, {0, shared.dim.n_U.dim[1] - 1}) + dust2::array::sum<real_type>(internal.dem_E.data(), shared.dim.n_E, {i - 1, i - 1}, {0, shared.dim.n_E.dim[1] - 1}, {0, shared.dim.n_E.dim[2] - 1}) + dust2::array::sum<real_type>(internal.dem_A.data(), shared.dim.n_A, {i - 1, i - 1}, {0, shared.dim.n_A.dim[1] - 1}, {0, shared.dim.n_A.dim[2] - 1}) + dust2::array::sum<real_type>(internal.dem_S.data(), shared.dim.n_S, {i - 1, i - 1}, {0, shared.dim.n_S.dim[1] - 1}, {0, shared.dim.n_S.dim[2] - 1}) + dust2::array::sum<real_type>(internal.dem_P.data(), shared.dim.n_P, {i - 1, i - 1}, {0, shared.dim.n_P.dim[1] - 1}, {0, shared.dim.n_P.dim[2] - 1}) + dust2::array::sum<real_type>(internal.dem_F.data(), shared.dim.n_F, {i - 1, i - 1}, {0, shared.dim.n_F.dim[1] - 1}, {0, shared.dim.n_F.dim[2] - 1}) + dust2::array::sum<real_type>(internal.dem_R.data(), shared.dim.n_R, {i - 1, i - 1}, {0, shared.dim.n_R.dim[1] - 1}, {0, shared.dim.n_R.dim[2] - 1});
-    }
-    for (size_t i = 1; i <= shared.dim.band_w.size; ++i) {
-      internal.band_phi[i - 1] = dust2::array::sum<real_type>(internal.band_phi_part.data(), shared.dim.ukhsa_band, {i - 1, i - 1}, {0, shared.dim.ukhsa_band.dim[1] - 1});
     }
     for (size_t i = 1; i <= shared.dim.study_gas.size; ++i) {
       internal.study_all[i - 1] = dust2::array::sum<real_type>(internal.study_all_part.data(), shared.dim.study_gas_part, {i - 1, i - 1}, {0, shared.dim.study_gas_part.dim[1] - 1});
@@ -1217,7 +1183,7 @@ public:
     }
     for (size_t i = 1; i <= shared.dim.n_UE.dim[0]; ++i) {
       for (size_t j = 1; j <= shared.dim.n_UE.dim[1]; ++j) {
-        internal.n_EP[i - 1 + (j - 1) * shared.dim.n_UE.mult[1]] = monty::random::binomial<real_type>(rng_state, internal.n_E[i - 1 + (j - 1) * shared.dim.n_E.mult[1] + (shared.k_E - 1) * shared.dim.n_E.mult[2]], shared.p_F * shared.rel_scarlet_fever[j - 1] * shared.rel_scarlet_fever_age[i - 1]);
+        internal.n_EP[i - 1 + (j - 1) * shared.dim.n_UE.mult[1]] = monty::random::binomial<real_type>(rng_state, internal.n_E[i - 1 + (j - 1) * shared.dim.n_E.mult[1] + (shared.k_E - 1) * shared.dim.n_E.mult[2]], shared.p_scarlet_fever[i - 1 + (j - 1) * shared.dim.p_symptoms.mult[1]]);
       }
     }
     for (size_t i = 1; i <= shared.dim.n_UE.dim[0]; ++i) {
@@ -1282,7 +1248,7 @@ public:
     }
     for (size_t i = 1; i <= shared.dim.ukhsa_band.dim[0]; ++i) {
       for (size_t j = 1; j <= shared.dim.ukhsa_band.dim[1]; ++j) {
-        internal.band_sf_part[i - 1 + (j - 1) * shared.dim.ukhsa_band.mult[1]] = shared.ukhsa_band[i - 1 + (j - 1) * shared.dim.ukhsa_band.mult[1]] * internal.new_scarlet_fever_inc_by_group[j - 1];
+        internal.band_sf[i - 1 + (j - 1) * shared.dim.ukhsa_band.mult[1]] = shared.ukhsa_band[i - 1 + (j - 1) * shared.dim.ukhsa_band.mult[1]] * internal.new_scarlet_fever_inc_by_group[j - 1];
       }
     }
     for (size_t i = 1; i <= shared.dim.cum_gas_pharyngitis.size; ++i) {
@@ -1312,11 +1278,8 @@ public:
     }
     for (size_t i = 1; i <= shared.dim.ukhsa_band.dim[0]; ++i) {
       for (size_t j = 1; j <= shared.dim.ukhsa_band.dim[1]; ++j) {
-        internal.band_pharyngitis_part[i - 1 + (j - 1) * shared.dim.ukhsa_band.mult[1]] = shared.ukhsa_band[i - 1 + (j - 1) * shared.dim.ukhsa_band.mult[1]] * internal.new_gas_pharyngitis_inc_by_group[j - 1];
+        internal.band_pharyngitis[i - 1 + (j - 1) * shared.dim.ukhsa_band.mult[1]] = shared.ukhsa_band[i - 1 + (j - 1) * shared.dim.ukhsa_band.mult[1]] * internal.new_gas_pharyngitis_inc_by_group[j - 1];
       }
-    }
-    for (size_t i = 1; i <= shared.dim.band_w.size; ++i) {
-      internal.band_sf[i - 1] = dust2::array::sum<real_type>(internal.band_sf_part.data(), shared.dim.ukhsa_band, {i - 1, i - 1}, {0, shared.dim.ukhsa_band.dim[1] - 1});
     }
     for (size_t i = 1; i <= shared.dim.study_gas_part.dim[0]; ++i) {
       for (size_t j = 1; j <= shared.dim.study_gas_part.dim[1]; ++j) {
@@ -1330,9 +1293,6 @@ public:
     }
     for (size_t i = 1; i <= shared.dim.r_I.size; ++i) {
       internal.r_I[i - 1] = internal.foi[i - 1] * shared.p_I * shared.rel_igas[i - 1];
-    }
-    for (size_t i = 1; i <= shared.dim.band_w.size; ++i) {
-      internal.band_pharyngitis[i - 1] = dust2::array::sum<real_type>(internal.band_pharyngitis_part.data(), shared.dim.ukhsa_band, {i - 1, i - 1}, {0, shared.dim.ukhsa_band.dim[1] - 1});
     }
     for (size_t i = 1; i <= shared.dim.study_gas.size; ++i) {
       internal.study_gas[i - 1] = dust2::array::sum<real_type>(internal.study_gas_part.data(), shared.dim.study_gas_part, {i - 1, i - 1}, {0, shared.dim.study_gas_part.dim[1] - 1}) * shared.p_T;
@@ -1355,7 +1315,7 @@ public:
     }
     for (size_t i = 1; i <= shared.dim.n_UE.dim[0]; ++i) {
       for (size_t j = 1; j <= shared.dim.n_UE.dim[1]; ++j) {
-        internal.n_UE[i - 1 + (j - 1) * shared.dim.n_UE.mult[1]] = monty::random::binomial<real_type>(rng_state, internal.n_U[i - 1 + (j - 1) * shared.dim.n_U.mult[1]], shared.p_S * shared.rel_symptoms[j - 1]);
+        internal.n_UE[i - 1 + (j - 1) * shared.dim.n_UE.mult[1]] = monty::random::binomial<real_type>(rng_state, internal.n_U[i - 1 + (j - 1) * shared.dim.n_U.mult[1]], shared.p_symptoms[i - 1 + (j - 1) * shared.dim.p_symptoms.mult[1]]);
       }
     }
     for (size_t i = 1; i <= shared.dim.n_U.dim[0]; ++i) {
@@ -1461,35 +1421,35 @@ public:
     state_next[4] = igas_inc + dust2::array::sum<real_type>(internal.n_I.data(), shared.dim.n_I);
     state_next[8] = dust2::array::sum<real_type>(internal.new_gas_pharyngitis_inc_by_group.data(), shared.dim.new_gas_pharyngitis_inc_by_group) * shared.p_T / dust2::array::sum<real_type>(internal.w.data(), shared.dim.w);
     state_next[9] = dust2::array::sum<real_type>(internal.new_scarlet_fever_inc_by_group.data(), shared.dim.new_scarlet_fever_inc_by_group) / dust2::array::sum<real_type>(internal.w.data(), shared.dim.w);
-    state_next[11] = ((internal.band_w[0] > 0 ? internal.band_pharyngitis[0] * shared.p_T / internal.band_w[0] : 0));
-    state_next[12] = ((internal.band_w[1] > 0 ? internal.band_pharyngitis[1] * shared.p_T / internal.band_w[1] : 0));
-    state_next[13] = ((internal.band_w[2] > 0 ? internal.band_pharyngitis[2] * shared.p_T / internal.band_w[2] : 0));
-    state_next[14] = ((internal.band_w[3] > 0 ? internal.band_pharyngitis[3] * shared.p_T / internal.band_w[3] : 0));
-    state_next[15] = ((internal.band_w[4] > 0 ? internal.band_pharyngitis[4] * shared.p_T / internal.band_w[4] : 0));
-    state_next[16] = ((internal.band_w[5] > 0 ? internal.band_pharyngitis[5] * shared.p_T / internal.band_w[5] : 0));
-    state_next[17] = ((internal.band_w[6] > 0 ? internal.band_pharyngitis[6] * shared.p_T / internal.band_w[6] : 0));
-    state_next[18] = ((internal.band_w[0] > 0 ? internal.band_sf[0] / internal.band_w[0] : 0));
-    state_next[19] = ((internal.band_w[1] > 0 ? internal.band_sf[1] / internal.band_w[1] : 0));
-    state_next[20] = ((internal.band_w[2] > 0 ? internal.band_sf[2] / internal.band_w[2] : 0));
-    state_next[21] = ((internal.band_w[3] > 0 ? internal.band_sf[3] / internal.band_w[3] : 0));
-    state_next[22] = ((internal.band_w[4] > 0 ? internal.band_sf[4] / internal.band_w[4] : 0));
-    state_next[23] = ((internal.band_w[5] > 0 ? internal.band_sf[5] / internal.band_w[5] : 0));
-    state_next[24] = ((internal.band_w[6] > 0 ? internal.band_sf[6] / internal.band_w[6] : 0));
-    state_next[25] = internal.band_sf[0];
-    state_next[26] = internal.band_sf[1];
-    state_next[27] = internal.band_sf[2];
-    state_next[28] = internal.band_sf[3];
-    state_next[29] = internal.band_sf[4];
-    state_next[30] = internal.band_sf[5];
-    state_next[31] = internal.band_sf[6];
+    state_next[11] = ((dust2::array::sum<real_type>(internal.band_w.data(), shared.dim.ukhsa_band, {0, 0}, {0, shared.dim.ukhsa_band.dim[1] - 1}) > 0 ? dust2::array::sum<real_type>(internal.band_pharyngitis.data(), shared.dim.ukhsa_band, {0, 0}, {0, shared.dim.ukhsa_band.dim[1] - 1}) * shared.p_T / dust2::array::sum<real_type>(internal.band_w.data(), shared.dim.ukhsa_band, {0, 0}, {0, shared.dim.ukhsa_band.dim[1] - 1}) : 0));
+    state_next[12] = ((dust2::array::sum<real_type>(internal.band_w.data(), shared.dim.ukhsa_band, {1, 1}, {0, shared.dim.ukhsa_band.dim[1] - 1}) > 0 ? dust2::array::sum<real_type>(internal.band_pharyngitis.data(), shared.dim.ukhsa_band, {1, 1}, {0, shared.dim.ukhsa_band.dim[1] - 1}) * shared.p_T / dust2::array::sum<real_type>(internal.band_w.data(), shared.dim.ukhsa_band, {1, 1}, {0, shared.dim.ukhsa_band.dim[1] - 1}) : 0));
+    state_next[13] = ((dust2::array::sum<real_type>(internal.band_w.data(), shared.dim.ukhsa_band, {2, 2}, {0, shared.dim.ukhsa_band.dim[1] - 1}) > 0 ? dust2::array::sum<real_type>(internal.band_pharyngitis.data(), shared.dim.ukhsa_band, {2, 2}, {0, shared.dim.ukhsa_band.dim[1] - 1}) * shared.p_T / dust2::array::sum<real_type>(internal.band_w.data(), shared.dim.ukhsa_band, {2, 2}, {0, shared.dim.ukhsa_band.dim[1] - 1}) : 0));
+    state_next[14] = ((dust2::array::sum<real_type>(internal.band_w.data(), shared.dim.ukhsa_band, {3, 3}, {0, shared.dim.ukhsa_band.dim[1] - 1}) > 0 ? dust2::array::sum<real_type>(internal.band_pharyngitis.data(), shared.dim.ukhsa_band, {3, 3}, {0, shared.dim.ukhsa_band.dim[1] - 1}) * shared.p_T / dust2::array::sum<real_type>(internal.band_w.data(), shared.dim.ukhsa_band, {3, 3}, {0, shared.dim.ukhsa_band.dim[1] - 1}) : 0));
+    state_next[15] = ((dust2::array::sum<real_type>(internal.band_w.data(), shared.dim.ukhsa_band, {4, 4}, {0, shared.dim.ukhsa_band.dim[1] - 1}) > 0 ? dust2::array::sum<real_type>(internal.band_pharyngitis.data(), shared.dim.ukhsa_band, {4, 4}, {0, shared.dim.ukhsa_band.dim[1] - 1}) * shared.p_T / dust2::array::sum<real_type>(internal.band_w.data(), shared.dim.ukhsa_band, {4, 4}, {0, shared.dim.ukhsa_band.dim[1] - 1}) : 0));
+    state_next[16] = ((dust2::array::sum<real_type>(internal.band_w.data(), shared.dim.ukhsa_band, {5, 5}, {0, shared.dim.ukhsa_band.dim[1] - 1}) > 0 ? dust2::array::sum<real_type>(internal.band_pharyngitis.data(), shared.dim.ukhsa_band, {5, 5}, {0, shared.dim.ukhsa_band.dim[1] - 1}) * shared.p_T / dust2::array::sum<real_type>(internal.band_w.data(), shared.dim.ukhsa_band, {5, 5}, {0, shared.dim.ukhsa_band.dim[1] - 1}) : 0));
+    state_next[17] = ((dust2::array::sum<real_type>(internal.band_w.data(), shared.dim.ukhsa_band, {6, 6}, {0, shared.dim.ukhsa_band.dim[1] - 1}) > 0 ? dust2::array::sum<real_type>(internal.band_pharyngitis.data(), shared.dim.ukhsa_band, {6, 6}, {0, shared.dim.ukhsa_band.dim[1] - 1}) * shared.p_T / dust2::array::sum<real_type>(internal.band_w.data(), shared.dim.ukhsa_band, {6, 6}, {0, shared.dim.ukhsa_band.dim[1] - 1}) : 0));
+    state_next[18] = ((dust2::array::sum<real_type>(internal.band_w.data(), shared.dim.ukhsa_band, {0, 0}, {0, shared.dim.ukhsa_band.dim[1] - 1}) > 0 ? dust2::array::sum<real_type>(internal.band_sf.data(), shared.dim.ukhsa_band, {0, 0}, {0, shared.dim.ukhsa_band.dim[1] - 1}) / dust2::array::sum<real_type>(internal.band_w.data(), shared.dim.ukhsa_band, {0, 0}, {0, shared.dim.ukhsa_band.dim[1] - 1}) : 0));
+    state_next[19] = ((dust2::array::sum<real_type>(internal.band_w.data(), shared.dim.ukhsa_band, {1, 1}, {0, shared.dim.ukhsa_band.dim[1] - 1}) > 0 ? dust2::array::sum<real_type>(internal.band_sf.data(), shared.dim.ukhsa_band, {1, 1}, {0, shared.dim.ukhsa_band.dim[1] - 1}) / dust2::array::sum<real_type>(internal.band_w.data(), shared.dim.ukhsa_band, {1, 1}, {0, shared.dim.ukhsa_band.dim[1] - 1}) : 0));
+    state_next[20] = ((dust2::array::sum<real_type>(internal.band_w.data(), shared.dim.ukhsa_band, {2, 2}, {0, shared.dim.ukhsa_band.dim[1] - 1}) > 0 ? dust2::array::sum<real_type>(internal.band_sf.data(), shared.dim.ukhsa_band, {2, 2}, {0, shared.dim.ukhsa_band.dim[1] - 1}) / dust2::array::sum<real_type>(internal.band_w.data(), shared.dim.ukhsa_band, {2, 2}, {0, shared.dim.ukhsa_band.dim[1] - 1}) : 0));
+    state_next[21] = ((dust2::array::sum<real_type>(internal.band_w.data(), shared.dim.ukhsa_band, {3, 3}, {0, shared.dim.ukhsa_band.dim[1] - 1}) > 0 ? dust2::array::sum<real_type>(internal.band_sf.data(), shared.dim.ukhsa_band, {3, 3}, {0, shared.dim.ukhsa_band.dim[1] - 1}) / dust2::array::sum<real_type>(internal.band_w.data(), shared.dim.ukhsa_band, {3, 3}, {0, shared.dim.ukhsa_band.dim[1] - 1}) : 0));
+    state_next[22] = ((dust2::array::sum<real_type>(internal.band_w.data(), shared.dim.ukhsa_band, {4, 4}, {0, shared.dim.ukhsa_band.dim[1] - 1}) > 0 ? dust2::array::sum<real_type>(internal.band_sf.data(), shared.dim.ukhsa_band, {4, 4}, {0, shared.dim.ukhsa_band.dim[1] - 1}) / dust2::array::sum<real_type>(internal.band_w.data(), shared.dim.ukhsa_band, {4, 4}, {0, shared.dim.ukhsa_band.dim[1] - 1}) : 0));
+    state_next[23] = ((dust2::array::sum<real_type>(internal.band_w.data(), shared.dim.ukhsa_band, {5, 5}, {0, shared.dim.ukhsa_band.dim[1] - 1}) > 0 ? dust2::array::sum<real_type>(internal.band_sf.data(), shared.dim.ukhsa_band, {5, 5}, {0, shared.dim.ukhsa_band.dim[1] - 1}) / dust2::array::sum<real_type>(internal.band_w.data(), shared.dim.ukhsa_band, {5, 5}, {0, shared.dim.ukhsa_band.dim[1] - 1}) : 0));
+    state_next[24] = ((dust2::array::sum<real_type>(internal.band_w.data(), shared.dim.ukhsa_band, {6, 6}, {0, shared.dim.ukhsa_band.dim[1] - 1}) > 0 ? dust2::array::sum<real_type>(internal.band_sf.data(), shared.dim.ukhsa_band, {6, 6}, {0, shared.dim.ukhsa_band.dim[1] - 1}) / dust2::array::sum<real_type>(internal.band_w.data(), shared.dim.ukhsa_band, {6, 6}, {0, shared.dim.ukhsa_band.dim[1] - 1}) : 0));
+    state_next[25] = dust2::array::sum<real_type>(internal.band_sf.data(), shared.dim.ukhsa_band, {0, 0}, {0, shared.dim.ukhsa_band.dim[1] - 1});
+    state_next[26] = dust2::array::sum<real_type>(internal.band_sf.data(), shared.dim.ukhsa_band, {1, 1}, {0, shared.dim.ukhsa_band.dim[1] - 1});
+    state_next[27] = dust2::array::sum<real_type>(internal.band_sf.data(), shared.dim.ukhsa_band, {2, 2}, {0, shared.dim.ukhsa_band.dim[1] - 1});
+    state_next[28] = dust2::array::sum<real_type>(internal.band_sf.data(), shared.dim.ukhsa_band, {3, 3}, {0, shared.dim.ukhsa_band.dim[1] - 1});
+    state_next[29] = dust2::array::sum<real_type>(internal.band_sf.data(), shared.dim.ukhsa_band, {4, 4}, {0, shared.dim.ukhsa_band.dim[1] - 1});
+    state_next[30] = dust2::array::sum<real_type>(internal.band_sf.data(), shared.dim.ukhsa_band, {5, 5}, {0, shared.dim.ukhsa_band.dim[1] - 1});
+    state_next[31] = dust2::array::sum<real_type>(internal.band_sf.data(), shared.dim.ukhsa_band, {6, 6}, {0, shared.dim.ukhsa_band.dim[1] - 1});
     state_next[10] = dust2::array::sum<real_type>(internal.weighted_phi_S.data(), shared.dim.weighted_phi_S) / dust2::array::sum<real_type>(N, shared.dim.N);
-    state_next[32] = ((internal.band_n[0] > 0 ? internal.band_phi[0] / internal.band_n[0] : 0));
-    state_next[33] = ((internal.band_n[1] > 0 ? internal.band_phi[1] / internal.band_n[1] : 0));
-    state_next[34] = ((internal.band_n[2] > 0 ? internal.band_phi[2] / internal.band_n[2] : 0));
-    state_next[35] = ((internal.band_n[3] > 0 ? internal.band_phi[3] / internal.band_n[3] : 0));
-    state_next[36] = ((internal.band_n[4] > 0 ? internal.band_phi[4] / internal.band_n[4] : 0));
-    state_next[37] = ((internal.band_n[5] > 0 ? internal.band_phi[5] / internal.band_n[5] : 0));
-    state_next[38] = ((internal.band_n[6] > 0 ? internal.band_phi[6] / internal.band_n[6] : 0));
+    state_next[32] = ((dust2::array::sum<real_type>(internal.band_n.data(), shared.dim.ukhsa_band, {0, 0}, {0, shared.dim.ukhsa_band.dim[1] - 1}) > 0 ? dust2::array::sum<real_type>(internal.band_phi.data(), shared.dim.ukhsa_band, {0, 0}, {0, shared.dim.ukhsa_band.dim[1] - 1}) / dust2::array::sum<real_type>(internal.band_n.data(), shared.dim.ukhsa_band, {0, 0}, {0, shared.dim.ukhsa_band.dim[1] - 1}) : 0));
+    state_next[33] = ((dust2::array::sum<real_type>(internal.band_n.data(), shared.dim.ukhsa_band, {1, 1}, {0, shared.dim.ukhsa_band.dim[1] - 1}) > 0 ? dust2::array::sum<real_type>(internal.band_phi.data(), shared.dim.ukhsa_band, {1, 1}, {0, shared.dim.ukhsa_band.dim[1] - 1}) / dust2::array::sum<real_type>(internal.band_n.data(), shared.dim.ukhsa_band, {1, 1}, {0, shared.dim.ukhsa_band.dim[1] - 1}) : 0));
+    state_next[34] = ((dust2::array::sum<real_type>(internal.band_n.data(), shared.dim.ukhsa_band, {2, 2}, {0, shared.dim.ukhsa_band.dim[1] - 1}) > 0 ? dust2::array::sum<real_type>(internal.band_phi.data(), shared.dim.ukhsa_band, {2, 2}, {0, shared.dim.ukhsa_band.dim[1] - 1}) / dust2::array::sum<real_type>(internal.band_n.data(), shared.dim.ukhsa_band, {2, 2}, {0, shared.dim.ukhsa_band.dim[1] - 1}) : 0));
+    state_next[35] = ((dust2::array::sum<real_type>(internal.band_n.data(), shared.dim.ukhsa_band, {3, 3}, {0, shared.dim.ukhsa_band.dim[1] - 1}) > 0 ? dust2::array::sum<real_type>(internal.band_phi.data(), shared.dim.ukhsa_band, {3, 3}, {0, shared.dim.ukhsa_band.dim[1] - 1}) / dust2::array::sum<real_type>(internal.band_n.data(), shared.dim.ukhsa_band, {3, 3}, {0, shared.dim.ukhsa_band.dim[1] - 1}) : 0));
+    state_next[36] = ((dust2::array::sum<real_type>(internal.band_n.data(), shared.dim.ukhsa_band, {4, 4}, {0, shared.dim.ukhsa_band.dim[1] - 1}) > 0 ? dust2::array::sum<real_type>(internal.band_phi.data(), shared.dim.ukhsa_band, {4, 4}, {0, shared.dim.ukhsa_band.dim[1] - 1}) / dust2::array::sum<real_type>(internal.band_n.data(), shared.dim.ukhsa_band, {4, 4}, {0, shared.dim.ukhsa_band.dim[1] - 1}) : 0));
+    state_next[37] = ((dust2::array::sum<real_type>(internal.band_n.data(), shared.dim.ukhsa_band, {5, 5}, {0, shared.dim.ukhsa_band.dim[1] - 1}) > 0 ? dust2::array::sum<real_type>(internal.band_phi.data(), shared.dim.ukhsa_band, {5, 5}, {0, shared.dim.ukhsa_band.dim[1] - 1}) / dust2::array::sum<real_type>(internal.band_n.data(), shared.dim.ukhsa_band, {5, 5}, {0, shared.dim.ukhsa_band.dim[1] - 1}) : 0));
+    state_next[38] = ((dust2::array::sum<real_type>(internal.band_n.data(), shared.dim.ukhsa_band, {6, 6}, {0, shared.dim.ukhsa_band.dim[1] - 1}) > 0 ? dust2::array::sum<real_type>(internal.band_phi.data(), shared.dim.ukhsa_band, {6, 6}, {0, shared.dim.ukhsa_band.dim[1] - 1}) / dust2::array::sum<real_type>(internal.band_n.data(), shared.dim.ukhsa_band, {6, 6}, {0, shared.dim.ukhsa_band.dim[1] - 1}) : 0));
     for (size_t i = 1; i <= shared.dim.cum_gas_pharyngitis.size; ++i) {
       state_next[i - 1 + shared.odin.offset.state[53]] = internal.new_cum_gas_pharyngitis[i - 1];
     }

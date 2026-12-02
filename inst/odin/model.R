@@ -10,11 +10,12 @@ n_group <- parameter(1, type = "integer", constant = TRUE)
 ## Exposure classes. The population is divided by the number of infections
 ## that each person has completed: none, one, two, ... up to n_class - 1 or
 ## more (the last class is absorbing). Immunity is partial and accumulates
-## with exposure: each class has a susceptibility to infection, a
-## probability of symptoms if infected, and a probability that a symptomatic
-## infection becomes scarlet fever, relative to those of people who have
-## never been infected. Any infection, symptomatic or not, moves a person up
-## one class when it ends. A person keeps the class they were infected in
+## with exposure: each class has a susceptibility to infection relative to
+## that of people who have never been infected (rel_susceptibility), a
+## probability of symptoms if infected (p_symptoms) and a probability that
+## a symptomatic infection becomes scarlet fever (p_scarlet_fever), each of
+## which can also differ by age group. Any infection, symptomatic or not,
+## moves a person up one class when it ends. A person keeps the class they were infected in
 ## until then, so that an infected person's class counts the infections they
 ## had completed when they were infected.
 ##
@@ -22,13 +23,7 @@ n_group <- parameter(1, type = "integer", constant = TRUE)
 ## protection is the period of complete immunity (R) described below.
 n_class <- parameter(1, type = "integer", constant = TRUE)
 rel_susceptibility <- parameter()
-rel_symptoms <- parameter()
-rel_scarlet_fever <- parameter()
-dim(rel_susceptibility, rel_symptoms, rel_scarlet_fever) <- n_class
-## The probability that a symptomatic infection becomes scarlet fever can
-## also differ by age group
-rel_scarlet_fever_age <- parameter()
-dim(rel_scarlet_fever_age) <- n_group
+dim(rel_susceptibility) <- n_class
 
 ## Daily time-varying inputs; values are held at their last entry after the
 ## end of the series, and at their first before time zero (the model can be
@@ -99,57 +94,59 @@ update(daily_scarlet_fever_rate) <-
 ## all zero if the model does not have these age groups, when the outputs
 ## by band are zero).
 ukhsa_band <- parameter()
-dim(ukhsa_band, band_w_part, band_pharyngitis_part, band_sf_part,
-    band_phi_part, band_n_part) <- c(7, n_group)
-dim(band_w, band_pharyngitis, band_sf, band_phi, band_n) <- 7
-band_w_part[, ] <- ukhsa_band[i, j] * w[j]
-band_w[] <- sum(band_w_part[i, ])
-band_pharyngitis_part[, ] <-
-  ukhsa_band[i, j] * new_gas_pharyngitis_inc_by_group[j]
-band_pharyngitis[] <- sum(band_pharyngitis_part[i, ])
-band_sf_part[, ] <- ukhsa_band[i, j] * new_scarlet_fever_inc_by_group[j]
-band_sf[] <- sum(band_sf_part[i, ])
+dim(ukhsa_band, band_w, band_pharyngitis, band_sf, band_phi, band_n) <-
+  c(7, n_group)
+band_w[, ] <- ukhsa_band[i, j] * w[j]
+band_pharyngitis[, ] <- ukhsa_band[i, j] * new_gas_pharyngitis_inc_by_group[j]
+band_sf[, ] <- ukhsa_band[i, j] * new_scarlet_fever_inc_by_group[j]
 
 ## Output daily GAS pharyngitis rates by band
 update(daily_gas_pharyngitis_rate_00) <- (
-  if (band_w[1] > 0) band_pharyngitis[1] * p_T / band_w[1] else 0)
+  if (sum(band_w[1, ]) > 0)
+    sum(band_pharyngitis[1, ]) * p_T / sum(band_w[1, ]) else 0)
 update(daily_gas_pharyngitis_rate_01_04) <- (
-  if (band_w[2] > 0) band_pharyngitis[2] * p_T / band_w[2] else 0)
+  if (sum(band_w[2, ]) > 0)
+    sum(band_pharyngitis[2, ]) * p_T / sum(band_w[2, ]) else 0)
 update(daily_gas_pharyngitis_rate_05_14) <- (
-  if (band_w[3] > 0) band_pharyngitis[3] * p_T / band_w[3] else 0)
+  if (sum(band_w[3, ]) > 0)
+    sum(band_pharyngitis[3, ]) * p_T / sum(band_w[3, ]) else 0)
 update(daily_gas_pharyngitis_rate_15_44) <- (
-  if (band_w[4] > 0) band_pharyngitis[4] * p_T / band_w[4] else 0)
+  if (sum(band_w[4, ]) > 0)
+    sum(band_pharyngitis[4, ]) * p_T / sum(band_w[4, ]) else 0)
 update(daily_gas_pharyngitis_rate_45_64) <- (
-  if (band_w[5] > 0) band_pharyngitis[5] * p_T / band_w[5] else 0)
+  if (sum(band_w[5, ]) > 0)
+    sum(band_pharyngitis[5, ]) * p_T / sum(band_w[5, ]) else 0)
 update(daily_gas_pharyngitis_rate_65_74) <- (
-  if (band_w[6] > 0) band_pharyngitis[6] * p_T / band_w[6] else 0)
+  if (sum(band_w[6, ]) > 0)
+    sum(band_pharyngitis[6, ]) * p_T / sum(band_w[6, ]) else 0)
 update(daily_gas_pharyngitis_rate_75) <- (
-  if (band_w[7] > 0) band_pharyngitis[7] * p_T / band_w[7] else 0)
+  if (sum(band_w[7, ]) > 0)
+    sum(band_pharyngitis[7, ]) * p_T / sum(band_w[7, ]) else 0)
 
 ## Output daily scarlet fever rates by band
 update(daily_scarlet_fever_rate_00) <- (
-  if (band_w[1] > 0) band_sf[1] / band_w[1] else 0)
+  if (sum(band_w[1, ]) > 0) sum(band_sf[1, ]) / sum(band_w[1, ]) else 0)
 update(daily_scarlet_fever_rate_01_04) <- (
-  if (band_w[2] > 0) band_sf[2] / band_w[2] else 0)
+  if (sum(band_w[2, ]) > 0) sum(band_sf[2, ]) / sum(band_w[2, ]) else 0)
 update(daily_scarlet_fever_rate_05_14) <- (
-  if (band_w[3] > 0) band_sf[3] / band_w[3] else 0)
+  if (sum(band_w[3, ]) > 0) sum(band_sf[3, ]) / sum(band_w[3, ]) else 0)
 update(daily_scarlet_fever_rate_15_44) <- (
-  if (band_w[4] > 0) band_sf[4] / band_w[4] else 0)
+  if (sum(band_w[4, ]) > 0) sum(band_sf[4, ]) / sum(band_w[4, ]) else 0)
 update(daily_scarlet_fever_rate_45_64) <- (
-  if (band_w[5] > 0) band_sf[5] / band_w[5] else 0)
+  if (sum(band_w[5, ]) > 0) sum(band_sf[5, ]) / sum(band_w[5, ]) else 0)
 update(daily_scarlet_fever_rate_65_74) <- (
-  if (band_w[6] > 0) band_sf[6] / band_w[6] else 0)
+  if (sum(band_w[6, ]) > 0) sum(band_sf[6, ]) / sum(band_w[6, ]) else 0)
 update(daily_scarlet_fever_rate_75) <- (
-  if (band_w[7] > 0) band_sf[7] / band_w[7] else 0)
+  if (sum(band_w[7, ]) > 0) sum(band_sf[7, ]) / sum(band_w[7, ]) else 0)
 
 ## Output weekly scarlet fever cases by band
-update(scarlet_fever_inc_00) <- band_sf[1]
-update(scarlet_fever_inc_01_04) <- band_sf[2]
-update(scarlet_fever_inc_05_14) <- band_sf[3]
-update(scarlet_fever_inc_15_44) <- band_sf[4]
-update(scarlet_fever_inc_45_64) <- band_sf[5]
-update(scarlet_fever_inc_65_74) <- band_sf[6]
-update(scarlet_fever_inc_75) <- band_sf[7]
+update(scarlet_fever_inc_00) <- sum(band_sf[1, ])
+update(scarlet_fever_inc_01_04) <- sum(band_sf[2, ])
+update(scarlet_fever_inc_05_14) <- sum(band_sf[3, ])
+update(scarlet_fever_inc_15_44) <- sum(band_sf[4, ])
+update(scarlet_fever_inc_45_64) <- sum(band_sf[5, ])
+update(scarlet_fever_inc_65_74) <- sum(band_sf[6, ])
+update(scarlet_fever_inc_75) <- sum(band_sf[7, ])
 
 # weight phi_S by population size
 weighted_phi_S[] <- phi_S[i] * N[i]
@@ -157,24 +154,22 @@ weighted_phi_S[] <- phi_S[i] * N[i]
 update(etiologic_fraction) <- sum(weighted_phi_S[]) / sum(N[])
 
 ## Output etiologic fraction by band
-band_phi_part[, ] <- ukhsa_band[i, j] * weighted_phi_S[j]
-band_phi[] <- sum(band_phi_part[i, ])
-band_n_part[, ] <- ukhsa_band[i, j] * N[j]
-band_n[] <- sum(band_n_part[i, ])
+band_phi[, ] <- ukhsa_band[i, j] * weighted_phi_S[j]
+band_n[, ] <- ukhsa_band[i, j] * N[j]
 update(etiologic_fraction_00) <- (
-  if (band_n[1] > 0) band_phi[1] / band_n[1] else 0)
+  if (sum(band_n[1, ]) > 0) sum(band_phi[1, ]) / sum(band_n[1, ]) else 0)
 update(etiologic_fraction_01_04) <- (
-  if (band_n[2] > 0) band_phi[2] / band_n[2] else 0)
+  if (sum(band_n[2, ]) > 0) sum(band_phi[2, ]) / sum(band_n[2, ]) else 0)
 update(etiologic_fraction_05_14) <- (
-  if (band_n[3] > 0) band_phi[3] / band_n[3] else 0)
+  if (sum(band_n[3, ]) > 0) sum(band_phi[3, ]) / sum(band_n[3, ]) else 0)
 update(etiologic_fraction_15_44) <- (
-  if (band_n[4] > 0) band_phi[4] / band_n[4] else 0)
+  if (sum(band_n[4, ]) > 0) sum(band_phi[4, ]) / sum(band_n[4, ]) else 0)
 update(etiologic_fraction_45_64) <- (
-  if (band_n[5] > 0) band_phi[5] / band_n[5] else 0)
+  if (sum(band_n[5, ]) > 0) sum(band_phi[5, ]) / sum(band_n[5, ]) else 0)
 update(etiologic_fraction_65_74) <- (
-  if (band_n[6] > 0) band_phi[6] / band_n[6] else 0)
+  if (sum(band_n[6, ]) > 0) sum(band_phi[6, ]) / sum(band_n[6, ]) else 0)
 update(etiologic_fraction_75) <- (
-  if (band_n[7] > 0) band_phi[7] / band_n[7] else 0)
+  if (sum(band_n[7, ]) > 0) sum(band_phi[7, ]) / sum(band_n[7, ]) else 0)
 
 ## Force of infection
 ## The share of consultations for pharyngitis that are GAS, for comparison
@@ -332,13 +327,12 @@ n_I[] <- Binomial(N[i] + dem_N[i], 1 - exp(-r_I[i] * dt_week))
 
 ## Draw the numbers of transitions between compartments. The probability
 ## that an infection is symptomatic, and that a symptomatic infection
-## becomes scarlet fever, depend on the exposure class.
-n_UE[, ] <- Binomial(n_U[i, j], p_S * rel_symptoms[j])
+## becomes scarlet fever, depend on the age group and exposure class.
+n_UE[, ] <- Binomial(n_U[i, j], p_symptoms[i, j])
 n_UA[, ] <- n_U[i, j] - n_UE[i, j]
 n_AR[, ] <- Binomial(n_A[i, j, k_A], p_R)
 n_AU[, ] <- n_A[i, j, k_A] - n_AR[i, j]
-n_EP[, ] <- Binomial(n_E[i, j, k_E],
-                     p_F * rel_scarlet_fever[j] * rel_scarlet_fever_age[i])
+n_EP[, ] <- Binomial(n_E[i, j, k_E], p_scarlet_fever[i, j])
 n_ES[, ] <- n_E[i, j, k_E] - n_EP[i, j]
 n_SR[, ] <- n_S[i, j, k_S]
 n_PF[, ] <- n_P[i, j, k_P]
@@ -448,10 +442,13 @@ gamma <- parameter()
 sigma <- parameter()
 t0 <- parameter(0) # day of model initialisation
 t_s <- parameter()
-p_S <- parameter()
+## The probability that an infection is symptomatic, and that a symptomatic
+## infection becomes scarlet fever, by age group and exposure class
+p_symptoms <- parameter()
+p_scarlet_fever <- parameter()
+dim(p_symptoms, p_scarlet_fever) <- c(n_group, n_class)
 p_R <- parameter()
 p_I <- parameter()
-p_F <- parameter()
 p_T <- parameter()
 delta_A <- parameter()
 delta_E <- parameter()

@@ -1,6 +1,9 @@
 # gasworks 0.8.1
 
-* The probability that a symptomatic infection becomes scarlet fever can differ by age group, through the new model parameter `rel_scarlet_fever_age` (by default one at every age). In the age-structured model it is set with fitted parameters `rel_scarlet_fever_<band>` for the UKHSA bands of age, for example `rel_scarlet_fever_00` for infants, in whom scarlet fever is uncommon.
+* The probability that a symptomatic infection becomes scarlet fever can differ by age group, through `rel_scarlet_fever_age`, a value for each age group that is given to `model_parameters()` (by default one at every age). In the age-structured model it is set with fitted parameters `rel_scarlet_fever_<band>` for the UKHSA bands of age, for example `rel_scarlet_fever_00` for infants, in whom scarlet fever is uncommon.
+* The model takes the probability that an infection is symptomatic, and that a symptomatic infection becomes scarlet fever, as matrices with a row for each age group and a column for each exposure class: the parameters `p_symptoms` and `p_scarlet_fever`, which replace `p_S`, `rel_symptoms`, `p_F`, `rel_scarlet_fever` and `rel_scarlet_fever_age` in the model itself. `model_parameters()` makes them from `p_S` and `p_F` (the probabilities for people who have never been infected) and the effects of exposure class and of age, which are given as before, so fitted parameters do not change; the vectors of effects are no longer in the list that it returns. Either matrix can be given in place of what it is made from. To change these probabilities in a list of model parameters, change the matrices: changing `p_S` or `p_F` there has no effect.
+* `initial_exposure()` takes the two matrices, so the starting distribution between exposure classes allows for a probability of scarlet fever that differs by age.
+* `rel_scarlet_fever_age` could be taken for `rel_scarlet_fever` when only the first was given to `model_parameters()`; it is now read by its full name.
 
 # gasworks 0.8.0
 
