@@ -35,6 +35,6 @@ weekly count at all ages.
 The risk of invasive disease on exposure can differ by age: either
 between bands of age, through parameters named \verb{rel_igas_<band>} for the
 bands of \code{\link[=helium_igas_age_bands]{helium_igas_age_bands()}}, each relative to \code{p_I}, or along a
-curve with three parameters (see \code{\link[=igas_age_curve]{igas_age_curve()}} and
+curve with three or four parameters (see \code{\link[=igas_age_curve]{igas_age_curve()}} and
 \code{\link[=helium_create_transform]{helium_create_transform()}}).
 }

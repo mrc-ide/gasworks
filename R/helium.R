@@ -313,7 +313,9 @@ helium_get_spline_coefficients <- function(name, pars, prefix = "b") {
 ##' parameter has a relative risk of one. Alternatively they can include
 ##' `igas_age_infant`, `igas_age_decline` and `igas_age_rise`, the
 ##' parameters of [igas_age_curve()], which then gives the risk in every
-##' age group relative to `p_I` (the risk at the age of 30).
+##' age group relative to `p_I` (the risk at the age of 30). With these,
+##' `igas_age_adult` can be given too, for a risk of adult life that does
+##' not change with age.
 ##'
 ##' They can also include `rel_scarlet_fever_<band>` for the UKHSA bands of
 ##' age (`00`, `01_04`, `05_14`, `15_44`, `45_64`, `65_74` and `75`): the

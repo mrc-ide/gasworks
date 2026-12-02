@@ -10,7 +10,7 @@
 ##' The risk of invasive disease on exposure can differ by age: either
 ##' between bands of age, through parameters named `rel_igas_<band>` for the
 ##' bands of [helium_igas_age_bands()], each relative to `p_I`, or along a
-##' curve with three parameters (see [igas_age_curve()] and
+##' curve with three or four parameters (see [igas_age_curve()] and
 ##' [helium_create_transform()]).
 ##' @param data The surveillance data, as passed to [helium_filter()], with
 ##' a column `model_week`: the observations must fall within the period it
@@ -112,39 +112,60 @@ helium_igas_age_bands <- function() {
 
 ##' @title Curve for the risk of invasive disease by age
 ##' @description The risk of invasive disease on exposure by age, relative
-##' to the risk at a reference age, as a curve with three parameters in
-##' place of a risk for each band of age (see [helium_igas_age_bands()]).
-##' The curve is the sum of a risk that falls exponentially from birth and a
-##' risk that rises exponentially with age, as in the Siler model of
-##' mortality by age:
+##' to the risk at a reference age, as a curve with three or four parameters
+##' in place of a risk for each band of age (see [helium_igas_age_bands()]).
+##' The curve is the sum of a risk that falls exponentially from birth, a
+##' risk that is reached in adult life and then does not change with age,
+##' and a risk that rises exponentially with age:
 ##'
-##' `g(age) = infant * exp(-decline * age) + exp(rise * (age - reference))`
+##' `g(age) = infant * exp(-decline * age) +
+##'   adult / (1 + exp(-(age - onset) / width)) +
+##'   exp(rise * (age - reference))`
 ##'
 ##' and the relative risk is `g(age) / g(reference)`. It is high in infancy,
-##' lowest in later childhood and rises through adult life.
+##' lowest in later childhood and rises through adult life. Without the
+##' risk of adult life (`adult = 0`) it has the form of the Siler model of
+##' mortality by age, and rises at the same rate from later childhood to
+##' old age; with it the curve can rise in adolescence, change little in
+##' early adult life and rise again in old age.
 ##'
 ##' In the age-structured model the curve is used when the parameters
-##' `igas_age_infant`, `igas_age_decline` and `igas_age_rise` are given
-##' (see [helium_create_transform()]): the relative risk of an age group is
-##' the mean of the curve over its years of age, each taken at its middle,
-##' with those over 90 taken to be 90.
+##' `igas_age_infant`, `igas_age_decline` and `igas_age_rise` are given, and
+##' `igas_age_adult` if wanted (see [helium_create_transform()]): the
+##' relative risk of an age group is the mean of the curve over its years
+##' of age, each taken at its middle, with those over 90 taken to be 90.
 ##' @param age Ages, in years.
 ##' @param infant The risk at birth that falls with age, relative to the
 ##' risk that rises with age at the reference age.
 ##' @param decline The rate at which the first falls with age, per year.
-##' @param rise The rate at which the second rises with age, per year.
+##' @param rise The rate at which the risk that rises with age does so, per
+##' year.
+##' @param adult The risk of adult life, relative to the risk that rises
+##' with age at the reference age. By default there is none.
+##' @param onset The age at which half of the risk of adult life has been
+##' reached, in years.
+##' @param width The scale of the ages over which the risk of adult life is
+##' reached, in years: from a tenth to nine tenths of it over about 4.4
+##' times this.
 ##' @param reference The age at which the relative risk is one.
 ##' @return The risk at each age relative to that at the reference age.
 ##' @export
 ##' @examples
 ##' igas_age_curve(c(0.5, 3, 12, 30, 60, 85), infant = 13, decline = 0.5,
 ##'                rise = 0.05)
-igas_age_curve <- function(age, infant, decline, rise, reference = 30) {
+##' # with a risk of adult life, the curve is flatter from 20 to 50
+##' igas_age_curve(c(0.5, 3, 12, 30, 60, 85), infant = 45, decline = 0.4,
+##'                rise = 0.08, adult = 4)
+igas_age_curve <- function(age, infant, decline, rise, adult = 0,
+                           onset = 15, width = 2, reference = 30) {
   assert_nonnegative(infant, 1)
   assert_nonnegative(decline, 1)
   assert_nonnegative(rise, 1)
+  assert_nonnegative(adult, 1)
+  assert_positive(width, 1)
   g <- function(a) {
-    infant * exp(-decline * a) + exp(rise * (a - reference))
+    infant * exp(-decline * a) + adult * stats::plogis((a - onset) / width) +
+      exp(rise * (a - reference))
   }
   g(age) / g(reference)
 }
@@ -155,7 +176,7 @@ igas_age_curve <- function(age, infant, decline, rise, reference = 30) {
 helium_rel_igas <- function(pars) {
   bands <- helium_igas_age_bands()
   curve <- c("igas_age_infant", "igas_age_decline", "igas_age_rise")
-  if (any(curve %in% names(pars))) {
+  if (any(c(curve, "igas_age_adult") %in% names(pars))) {
     if (!all(curve %in% names(pars))) {
       stop(sprintf("the curve for invasive disease by age needs all of %s",
                    paste(sprintf("'%s'", curve), collapse = ", ")))
@@ -169,7 +190,8 @@ helium_rel_igas <- function(pars) {
       ## each year of age in the group at its middle; those over 90 as 90
       age <- seq(groups$age_start[[i]], groups$age_end[[i]] - 1)
       mean(igas_age_curve(pmin(age, 90) + 0.5, pars$igas_age_infant,
-                          pars$igas_age_decline, pars$igas_age_rise))
+                          pars$igas_age_decline, pars$igas_age_rise,
+                          pars$igas_age_adult %||% 0))
     }, numeric(1)))
   }
   nms <- paste0("rel_igas_", names(bands))
