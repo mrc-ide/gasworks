@@ -1483,3 +1483,33 @@ test_that("immunity to scarlet fever leaves pharyngitis in adults", {
   expect_gt(immune$pharyngitis[[4]] / immune$pharyngitis[[1]], 0.3)
   expect_true(all(immune$pharyngitis > none$pharyngitis))
 })
+
+
+test_that("the probability of scarlet fever can differ by age", {
+  pars <- example_helium_parameters()
+  transform <- helium_create_transform(demographic_parameters(17))
+  expect_equal(transform(pars)$rel_scarlet_fever_age, rep(1, 17))
+  expect_equal(transform(c(pars, rel_scarlet_fever_00 = 0.2,
+                           rel_scarlet_fever_05_14 = 3))$rel_scarlet_fever_age,
+               c(0.2, 1, 3, 3, rep(1, 13)))
+  expect_error(transform(c(pars, rel_scarlet_fever_04 = 0.2)),
+               "unknown parameter 'rel_scarlet_fever_04'")
+
+  p <- transform(pars)
+  expect_error(check_gas_parameters(
+    modifyList(p, list(rel_scarlet_fever_age = rep(1, 16))), 17))
+  expect_error(check_gas_parameters(
+    modifyList(p, list(rel_scarlet_fever_age = rep(-1, 17))), 17))
+  expect_error(check_gas_parameters(
+    modifyList(p, list(rel_scarlet_fever_age = rep(1 / p$p_F + 1, 17))), 17))
+
+  ## nobody in an age group with a relative probability of zero has scarlet
+  ## fever, and nothing else about their infections changes
+  times <- seq(0, 70, by = 7)
+  base <- simulate_deterministic(transform(pars), times)
+  none <- simulate_deterministic(
+    transform(c(pars, rel_scarlet_fever_00 = 0)), times)
+  expect_true(all(none$scarlet_fever_inc_by_group[1, ] == 0))
+  expect_true(any(base$scarlet_fever_inc_by_group[1, ] > 0))
+  expect_true(all(none$scarlet_fever_inc_by_group[2, -1] > 0))
+})

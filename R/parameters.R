@@ -27,6 +27,9 @@ check_gas_parameters <- function(pars, n_group = 1) {
     assert_unit_interval(p_S * rel_symptoms, n_class)
     assert_nonnegative(rel_scarlet_fever, n_class)
     assert_unit_interval(p_F * rel_scarlet_fever, n_class)
+    assert_nonnegative(rel_scarlet_fever_age, n_group)
+    assert_unit_interval(p_F * max(rel_scarlet_fever) * rel_scarlet_fever_age,
+                         n_group)
     assert_nonnegative(beta, 1)
     assert_nonnegative(sigma, 1)
     assert_positive(t_s, 1)
@@ -230,6 +233,10 @@ model_parameters <- function(gas_pars, initial_pars = NULL,
   pars$delta_R <- pars$delta_R %||% 0
   pars$p_R <- pars$p_R %||% 0
   pars$prev_R <- pars$prev_R %||% rep(0, n_group)
+
+  ## by default the probability of scarlet fever is the same at every age
+  pars$rel_scarlet_fever_age <- pars$rel_scarlet_fever_age %||%
+    rep(1, n_group)
 
   ## observation parameters; defaults are used only where not supplied
   pars$k_gp <- pars$k_gp %||% 1

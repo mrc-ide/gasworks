@@ -1,3 +1,7 @@
+# gasworks 0.8.1
+
+* The probability that a symptomatic infection becomes scarlet fever can differ by age group, through the new model parameter `rel_scarlet_fever_age` (by default one at every age). In the age-structured model it is set with fitted parameters `rel_scarlet_fever_<band>` for the UKHSA bands of age, for example `rel_scarlet_fever_00` for infants, in whom scarlet fever is uncommon.
+
 # gasworks 0.8.0
 
 * The age-structured model has 17 age groups: those under five are divided into under one and one to four (`helium_age_groups()`). The age bands of UK GP surveillance are therefore seven, with `00` and `01_04` in place of `04`: each model output and data stream that ended `_04` is replaced by two, ending `_00` and `_01_04` (for example `daily_scarlet_fever_rate_00` and `daily_scarlet_fever_rate_01_04`). The bands of age for invasive disease (`helium_igas_age_bands()`) are eight, with parameters `rel_igas_00` and `rel_igas_01_04` in place of `rel_igas_04`; a parameter for a band that does not exist is now an error.

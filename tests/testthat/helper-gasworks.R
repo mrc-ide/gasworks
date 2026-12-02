@@ -52,6 +52,7 @@ upgrade_legacy_parameters <- function(pars) {
   pars$rel_susceptibility <- 1
   pars$rel_symptoms <- 1
   pars$rel_scarlet_fever <- 1
+  pars$rel_scarlet_fever_age <- rep(1, n_group)
   pars[names(no_study_parameters(n_group))] <- no_study_parameters(n_group)
   ## The contact matrix was the per-capita matrix C, held fixed; the model
   ## now takes the pairwise contact intensity gamma = C[i, j] / N[j], which

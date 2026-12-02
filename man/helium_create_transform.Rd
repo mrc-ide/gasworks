@@ -19,4 +19,12 @@ The fitted parameters can include \verb{rel_igas_<band>} for the
 bands of age of \code{\link[=helium_igas_age_bands]{helium_igas_age_bands()}}: the risk of invasive disease
 on exposure in that band, relative to \code{p_I}. A band with no such
 parameter has a relative risk of one.
+
+They can also include \verb{rel_scarlet_fever_<band>} for the UKHSA bands of
+age (\code{00}, \verb{01_04}, \verb{05_14}, \verb{15_44}, \verb{45_64}, \verb{65_74} and \code{75}): the
+probability that a symptomatic infection becomes scarlet fever in that
+band, relative to \code{p_F} (and in addition to the effect of the exposure
+class). A band with no such parameter has a relative probability of
+one. Scarlet fever is uncommon in infants, who have had few infections
+and so, by exposure alone, would have the most.
 }
