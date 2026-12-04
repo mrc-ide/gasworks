@@ -171,7 +171,7 @@ test_that("there is no scarlet fever when p_F = 0", {
   expect_true(all(y >= 0))
 })
 
-test_that("there is no pharyngitis when p_F = 1", {
+test_that("all pharyngitis becomes scarlet fever when p_F = 1", {
   pars <- example_parameters()
   pars$p_scarlet_fever[] <- 1
   y <- model_simulate(pars, 7, n_particles = 5, seed = 1L)
@@ -185,7 +185,10 @@ test_that("there is no pharyngitis when p_F = 1", {
   expect_true(all(y["R", , ] > 0))
   expect_true(all(y["igas_inc", , ] > 0))
   expect_true(all(y["scarlet_fever_inc", , ] > 0))
-  expect_true(all(y["daily_gas_pharyngitis_rate", , ] == 0))
+  ## the days before the rash are counted as pharyngitis
+  expect_true(all(y["daily_gas_pharyngitis_rate", , ] > 0))
+  expect_true(all(y["gas_pharyngitis_inc", , ] >=
+                    y["scarlet_fever_inc", , ]))
 
   expect_equal(colSums(y[model_compartments(), , ]), y["N", , ])
   expect_true(all(y >= 0))
@@ -250,9 +253,13 @@ test_that("incidence time series output correctly", {
                       n_particles = 5, seed = 1L)
   expect_equal(y["F1", , 5] + y["F2", , 5], rowSums(y["scarlet_fever_inc", , ]))
   expect_equal(y["F1", , 2] + y["F2", , 2], y["scarlet_fever_inc", , 2])
-  expect_equal(y["S1", , 5] + y["S2", , 5],
+  ## cases of pharyngitis are all symptomatic infections: those with
+  ## pharyngitis (S), and those who are on the way to scarlet fever (P) or
+  ## have it (F)
+  symptomatic <- c("S1", "S2", "P", "F1", "F2")
+  expect_equal(colSums(y[symptomatic, , 5]),
                rowSums(y["gas_pharyngitis_inc", , ]))
-  expect_equal(y["S1", , 2] + y["S2", , 5], y["gas_pharyngitis_inc", , 2])
+  expect_equal(colSums(y[symptomatic, , 2]), y["gas_pharyngitis_inc", , 2])
 
   ## check scarlet_fever_cases is calculated correctly
   ## (the model rounds half away from zero, R rounds half to even)
@@ -315,9 +322,10 @@ test_that("rates are calculated correctly when n_group == 17", {
   expect_equal(colSums(y[grep("^F", nms), , 5]),
                rowSums(y["scarlet_fever_inc", , ]))
   expect_equal(colSums(y[grep("^F", nms), , 2]), y["scarlet_fever_inc", , 2])
-  expect_equal(colSums(y[grep("^S", nms), , 5]),
+  expect_equal(colSums(y[grep("^[SPF]", nms), , 5]),
                rowSums(y["gas_pharyngitis_inc", , ]))
-  expect_equal(colSums(y[grep("^S", nms), , 2]), y["gas_pharyngitis_inc", , 2])
+  expect_equal(colSums(y[grep("^[SPF]", nms), , 2]),
+               y["gas_pharyngitis_inc", , 2])
   expect_equivalent(pars$prev_A,
                y[grep("^prev_A", nms), 1, 1], tolerance = 1e-6)
   expect_equivalent((1 - pars$prev_A) * pars$prev_R,

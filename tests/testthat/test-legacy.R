@@ -25,7 +25,8 @@ test_that("deterministic trajectories match gasworks 0.3.6", {
     y <- model_simulate(pars, ref$times, deterministic = TRUE)
     rownames(ref$y) <- upgrade_legacy_names(rownames(ref$y))
     expect_setequal(setdiff(rownames(ref$y), rownames(y)), character())
-    expect_equal(y[rownames(ref$y), 1, ], ref$y, tolerance = tolerance[[nm]])
+    y <- legacy_pharyngitis(y[rownames(ref$y), 1, ], ref$pars$p_F)
+    expect_equal(y, ref$y, tolerance = tolerance[[nm]])
   }
 })
 

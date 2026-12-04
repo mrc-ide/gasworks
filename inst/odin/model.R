@@ -66,8 +66,14 @@ update(net_leavers_inc) <- net_leavers_inc + sum(n_Nx[])
 
 update(infections_inc) <- infections_inc + sum(n_UE) + sum(n_UA)
 
+## Cases of GAS pharyngitis are all symptomatic infections, counted as they
+## leave incubation: those that will become scarlet fever (n_EP) have
+## pharyngitis for delta_P days before the rash, and are counted with the
+## rest (n_ES). A case of scarlet fever is therefore also a case of
+## pharyngitis, counted earlier.
+n_symptomatic[] <- sum(n_ES[i, ]) + sum(n_EP[i, ])
 new_gas_pharyngitis_inc_by_group[] <-
-  gas_pharyngitis_inc_by_group[i] + sum(n_ES[i, ])
+  gas_pharyngitis_inc_by_group[i] + n_symptomatic[i]
 update(gas_pharyngitis_inc_by_group[]) <- new_gas_pharyngitis_inc_by_group[i]
 
 new_scarlet_fever_inc_by_group[] <-
@@ -184,7 +190,7 @@ update(etiologic_fraction_75) <- (
 share_t <- if (time < 0) 0 else
   share_window[max(1, min(as.integer(time) + 1, length(share_window)))]
 new_cum_gas_pharyngitis[] <-
-  cum_gas_pharyngitis[i] + sum(n_ES[i, ]) * share_t
+  cum_gas_pharyngitis[i] + n_symptomatic[i] * share_t
 new_cum_person_days[] <- cum_person_days[i] + N[i] * dt * share_t
 update(cum_gas_pharyngitis[]) <- new_cum_gas_pharyngitis[i]
 update(cum_person_days[]) <- new_cum_person_days[i]
@@ -559,6 +565,7 @@ dim(n_xR, n_return) <- c(n_group, n_class)
 
 dim(w) <- n_group
 dim(gas_pharyngitis_inc_by_group) <- n_group
+dim(n_symptomatic) <- n_group
 dim(new_gas_pharyngitis_inc_by_group) <- n_group
 dim(scarlet_fever_inc_by_group) <- n_group
 dim(new_scarlet_fever_inc_by_group) <- n_group
