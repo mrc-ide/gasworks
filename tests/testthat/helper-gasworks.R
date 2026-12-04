@@ -53,6 +53,12 @@ upgrade_legacy_parameters <- function(pars) {
   pars$p_symptoms <- matrix(pars$p_S, n_group, 1)
   pars$p_scarlet_fever <- matrix(pars$p_F, n_group, 1)
   pars[names(no_study_parameters(n_group))] <- no_study_parameters(n_group)
+  ## People who went on to have scarlet fever were not counted as cases of
+  ## pharyngitis; they are now, so that cases of pharyngitis are greater by
+  ## 1 / (1 - p_F). Consultations for pharyngitis are as they were if the
+  ## probability of consulting is reduced to match (see also
+  ## legacy_pharyngitis())
+  pars$p_T <- pars$p_T * (1 - pars$p_F)
   ## The contact matrix was the per-capita matrix C, held fixed; the model
   ## now takes the pairwise contact intensity gamma = C[i, j] / N[j], which
   ## gives the same contacts while the age groups are the size they start at
@@ -71,6 +77,16 @@ upgrade_legacy_parameters <- function(pars) {
     pars[[nm]] <- array(pars[[nm]], c(n_group, 1, length(pars[[nm]]) / n_group))
   }
   pars
+}
+
+## Cases of GAS pharyngitis as they were counted in gasworks 0.3.6, without
+## those that went on to become scarlet fever (see
+## upgrade_legacy_parameters()); y is a matrix of trajectories with a row for
+## each state
+legacy_pharyngitis <- function(y, p_F) {
+  i <- grep("^gas_pharyngitis_inc", rownames(y))
+  y[i, ] <- y[i, ] * (1 - p_F)
+  y
 }
 
 ## The age-structured model of gasworks 0.3.6 had 16 age groups, the first

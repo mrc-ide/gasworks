@@ -172,11 +172,12 @@ test_that("every completed infection moves a person up one class", {
     for (nm in infected_compartments) {
       expect_true(all(y[[nm]][, , , , n] == 0))
     }
-    ## nobody was infected, and each of those incubating was counted once,
-    ## as pharyngitis or as scarlet fever
+    ## nobody was infected, and each of those incubating was counted once
+    ## as pharyngitis; those who went on to have scarlet fever were counted
+    ## again as that
     expect_true(all(y$infections_inc == 0))
-    expect_true(all(colSums(t(y$gas_pharyngitis_inc)) +
-                      colSums(t(y$scarlet_fever_inc)) == 2000))
+    expect_true(all(colSums(t(y$gas_pharyngitis_inc)) == 2000))
+    expect_true(all(colSums(t(y$scarlet_fever_inc)) < 2000))
     expect_true(all(y$scarlet_fever_inc_by_group[1, , ] >= 0))
     expect_true(all(colSums(t(y$scarlet_fever_inc)) > 0))
     ## classes only ever gain people from the class below
@@ -1433,14 +1434,15 @@ test_that("scarlet fever follows the class exactly", {
   y <- simulate_deterministic(pars, 0:1)
 
   ## after a day, those whose incubation has ended have pharyngitis, or
-  ## are on the way to scarlet fever, in a proportion that depends on class
+  ## are on the way to scarlet fever, in a proportion that depends on class;
+  ## all of them are counted as cases of pharyngitis
   ended <- e0 * (1 - exp(-1 / pars$delta_E))
   to_scarlet_fever <- ended * rep(0.4 * rel, each = 2)
   expect_equal(y$E[, , 1, 2], e0 - ended, tolerance = 1e-12)
   expect_equal(y$P[, , 1, 2], to_scarlet_fever, tolerance = 1e-12)
   expect_equal(y$S[, , 1, 2], ended - to_scarlet_fever, tolerance = 1e-12)
   expect_equal(y$gas_pharyngitis_inc_by_group[, 2],
-               rowSums(ended - to_scarlet_fever), tolerance = 1e-12)
+               rowSums(ended), tolerance = 1e-12)
   expect_equal(length(unique(c(to_scarlet_fever))), 6)
 })
 
@@ -1484,9 +1486,9 @@ test_that("immunity to scarlet fever leaves pharyngitis in adults", {
          scarlet_fever = y$scarlet_fever_inc_by_group[, 2] / y$N[, 2])
   }
   ## without it, a tenth of symptomatic infections are scarlet fever at
-  ## every age
+  ## every age (cases of pharyngitis are all symptomatic infections)
   none <- rates()
-  expect_equal(none$scarlet_fever / (none$scarlet_fever + none$pharyngitis),
+  expect_equal(none$scarlet_fever / none$pharyngitis,
                rep(0.1, 4), tolerance = 1e-3)
 
   immune <- rates(eta_F = 0.2)
